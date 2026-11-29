@@ -1,0 +1,187 @@
+{
+  "municipios": {
+    "070101": "Santa Cruz de la Sierra",
+    "070102": "Cotoca",
+    "070103": "Porongo",
+    "070104": "La Guardia",
+    "070105": "El Torno",
+    "070201": "Warnes"
+  },
+  "resolucion": 8,
+  "manzanos": 35279,
+  "hexagonos": {
+    "hexagono": 1583,
+    "grupo_r7": 113,
+    "sin_dato": 237
+  },
+  "poblacion": {
+    "hexagono": 2059285,
+    "grupo_r7": 878,
+    "sin_dato": 2163
+  },
+  "poblacion_oficial": 2062326,
+  "poblacion_tabla": 2060163,
+  "cobertura_poblacion": 0.999,
+  "coherencia": {
+    "hexagonos": 1583,
+    "personas_coinciden": 1583,
+    "hogares_coinciden": 1583,
+    "max_dif_personas": 0.0,
+    "max_dif_hogares": 0.0,
+    "seguro_nunca_mayor": true,
+    "seguro_faltante": 0.0092
+  },
+  "nse": {
+    "componentes": [
+      "superior",
+      "seguro",
+      "internet",
+      "gas_red",
+      "alcantarillado"
+    ],
+    "alfa_cronbach": 0.733,
+    "correlacion_min": 0.213,
+    "estabilidad_min": 0.888
+  },
+  "linea_base": {
+    "n_mas_poblados": 20,
+    "mejor_regla": "manzanos",
+    "reglas": [
+      {
+        "clave": "uniforme",
+        "resolucion": 8,
+        "hexagonos": 1583,
+        "mal_ubicada": 0.5189,
+        "acierto_top": 0,
+        "spearman": 0.025,
+        "error_mediano": 2.0253
+      },
+      {
+        "clave": "centro",
+        "resolucion": 8,
+        "hexagonos": 1583,
+        "mal_ubicada": 0.3483,
+        "acierto_top": 0,
+        "spearman": 0.607,
+        "error_mediano": 0.8075
+      },
+      {
+        "clave": "manzanos",
+        "resolucion": 8,
+        "hexagonos": 1583,
+        "mal_ubicada": 0.2683,
+        "acierto_top": 1,
+        "spearman": 0.885,
+        "error_mediano": 0.7329
+      },
+      {
+        "clave": "area_manzanos",
+        "resolucion": 8,
+        "hexagonos": 1583,
+        "mal_ubicada": 0.4609,
+        "acierto_top": 0,
+        "spearman": 0.551,
+        "error_mediano": 1.2644
+      },
+      {
+        "clave": "area_centro",
+        "resolucion": 8,
+        "hexagonos": 1583,
+        "mal_ubicada": 0.3411,
+        "acierto_top": 0,
+        "spearman": 0.684,
+        "error_mediano": 0.7108
+      },
+      {
+        "clave": "uniforme",
+        "resolucion": 7,
+        "hexagonos": 368,
+        "mal_ubicada": 0.4653,
+        "acierto_top": 0,
+        "spearman": 0.856,
+        "error_mediano": 3.8748
+      },
+      {
+        "clave": "centro",
+        "resolucion": 7,
+        "hexagonos": 368,
+        "mal_ubicada": 0.294,
+        "acierto_top": 7,
+        "spearman": 0.765,
+        "error_mediano": 0.8235
+      },
+      {
+        "clave": "manzanos",
+        "resolucion": 7,
+        "hexagonos": 368,
+        "mal_ubicada": 0.247,
+        "acierto_top": 14,
+        "spearman": 0.946,
+        "error_mediano": 1.1038
+      },
+      {
+        "clave": "area_manzanos",
+        "resolucion": 7,
+        "hexagonos": 368,
+        "mal_ubicada": 0.4001,
+        "acierto_top": 3,
+        "spearman": 0.882,
+        "error_mediano": 2.3185
+      },
+      {
+        "clave": "area_centro",
+        "resolucion": 7,
+        "hexagonos": 368,
+        "mal_ubicada": 0.2822,
+        "acierto_top": 6,
+        "spearman": 0.796,
+        "error_mediano": 0.7669
+      },
+      {
+        "clave": "uniforme",
+        "resolucion": 6,
+        "hexagonos": 99,
+        "mal_ubicada": 0.4052,
+        "acierto_top": 17,
+        "spearman": 0.96,
+        "error_mediano": 4.7358
+      },
+      {
+        "clave": "centro",
+        "resolucion": 6,
+        "hexagonos": 99,
+        "mal_ubicada": 0.2149,
+        "acierto_top": 15,
+        "spearman": 0.795,
+        "error_mediano": 0.8822
+      },
+      {
+        "clave": "manzanos",
+        "resolucion": 6,
+        "hexagonos": 99,
+        "mal_ubicada": 0.2149,
+        "acierto_top": 18,
+        "spearman": 0.977,
+        "error_mediano": 1.4043
+      },
+      {
+        "clave": "area_manzanos",
+        "resolucion": 6,
+        "hexagonos": 99,
+        "mal_ubicada": 0.347,
+        "acierto_top": 18,
+        "spearman": 0.958,
+        "error_mediano": 2.6486
+      },
+      {
+        "clave": "area_centro",
+        "resolucion": 6,
+        "hexagonos": 99,
+        "mal_ubicada": 0.2111,
+        "acierto_top": 15,
+        "spearman": 0.816,
+        "error_mediano": 0.8386
+      }
+    ]
+  }
+}
