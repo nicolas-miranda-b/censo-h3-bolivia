@@ -1,0 +1,38 @@
+{
+  "070101": {
+    "nombre": "Santa Cruz de la Sierra",
+    "personas": 1606498,
+    "viviendas": 514655,
+    "manzanos": 21406
+  },
+  "070102": {
+    "nombre": "Cotoca",
+    "personas": 101549,
+    "viviendas": 31866,
+    "manzanos": 3868
+  },
+  "070103": {
+    "nombre": "Porongo",
+    "personas": 15247,
+    "viviendas": 5195,
+    "manzanos": 573
+  },
+  "070104": {
+    "nombre": "La Guardia",
+    "personas": 143803,
+    "viviendas": 44151,
+    "manzanos": 3538
+  },
+  "070105": {
+    "nombre": "El Torno",
+    "personas": 47579,
+    "viviendas": 15980,
+    "manzanos": 1263
+  },
+  "070201": {
+    "nombre": "Warnes",
+    "personas": 147650,
+    "viviendas": 46033,
+    "manzanos": 4631
+  }
+}
