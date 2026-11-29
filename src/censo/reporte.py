@@ -74,18 +74,20 @@ def bloque_principal(res: Resultado) -> str:
         f"{N_MAS_POBLADOS}. Sumando a hexágonos de {LADO[7]} el error de la mejor regla baja a "
         f"{pct(m7.mal_ubicada, 0)}: sirve para comparar distritos, no para elegir una esquina.",
         "",
-        "**Dónde falla.** Las reglas no ven la densidad: le faltan "
-        + ", ".join(
-            f"{miles(p - e)} personas en {_zona(res, int(i)).lower()} ({miles(p)} según el censo)"
+        "**Dónde falla.** La regla no ve la densidad: pone gente de más en la periferia, donde hay loteos con "
+        "muchos manzanos y pocas casas, y de menos en los barrios consolidados. Los tres hexágonos donde más "
+        "se queda corta: "
+        + "; ".join(
+            f"{_zona(res, int(i)).lower()}, con {miles(p)} personas según el censo y {miles(e)} según la regla"
             for i, p, e in zip(menos, pob_menos, est_menos, strict=True)
         )
         + ".",
         "",
         "**Para un modelo de ubicación** (como el geomodelo del proyecto-1), la población por hexágono "
-        "tiene que salir del censo: con una regla, la demanda de cada local se equivoca en el orden de "
-        f"la mitad (error mediano por hexágono de la mejor regla: {pct(mejor.error_mediano, 0)}). La tabla "
-        "`outputs/hexagonos.csv` trae la población, los hogares, 11 indicadores y el nivel socioeconómico "
-        "de cada hexágono, lista para cruzar con cualquier capa H3.",
+        "tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de "
+        f"población de más de {pct(mejor.error_mediano, 0)}. La tabla `outputs/hexagonos.csv` trae la "
+        "población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar "
+        "con cualquier capa H3.",
     ]
     return "\n".join(lineas)
 
