@@ -1,0 +1,72 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "censo"
+version = "1.0.0"
+description = "Censo 2024 del INE por hexágono H3 en el área metropolitana de Santa Cruz (Bolivia): extracción del geoportal sin romper el secreto estadístico, validación contra el total oficial, índice de nivel socioeconómico y cuánto se equivocan las reglas que reparten la población sin el censo."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nicolás Miranda Bastos" }]
+keywords = ["censo", "ine", "h3", "bolivia", "santa-cruz", "datos-abiertos", "geoestadistica"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Natural Language :: Spanish",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "h3==4.5.1",
+    "numpy==2.5.5",
+    "matplotlib==3.11.2",
+    "openpyxl==3.1.5",
+    "requests==2.34.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "types-requests",
+]
+
+[project.scripts]
+censo = "censo.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nicolas-miranda-b/proyecto-6"
+Repository = "https://github.com/nicolas-miranda-b/proyecto-6"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/censo"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PT", "NPY", "RUF"]
+# Textos en español: «×», «−», «²» y comillas tipográficas son a propósito.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+# Ni h3 ni openpyxl traen anotaciones de tipos (py.typed).
+module = ["h3", "h3.*", "openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

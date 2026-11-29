@@ -1,0 +1,25 @@
+# Entorno
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Cachés de herramientas
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+
+# Respuestas del geoportal tal cual (fichas xlsx y polígonos): se rehacen con `make extraer`
+data/crudo/
