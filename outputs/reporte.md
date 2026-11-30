@@ -4,11 +4,11 @@
 
 **2.062.326 personas** en los 6 municipios del área metropolitana, en 35.279 manzanos y 1.933 hexágonos H3 de resolución 8. La tabla cubre al **99,90 %** de esa gente: 1.583 hexágonos con su propia ficha del INE, 113 estimados a partir de un grupo y 237 sin dato (2.163 personas que el INE no publica a esa escala).
 
-**Sin el censo por manzano, la mejor regla barata deja al 27 % de la gente en el hexágono equivocado.** Es «por cantidad de manzanos», y de los 20 hexágonos más poblados acierta 1. La regla de la ciudad simulada del [proyecto-1](https://github.com/nicolas-miranda-b/proyecto-1) (densidad que cae con la distancia al centro) mueve al 35 % y acierta 0 de 20. Sumando a hexágonos de ~5 km² el error de la mejor regla baja a 25 %: sirve para comparar distritos, no para elegir una esquina.
+**Sin el censo por manzano, la mejor regla barata deja al 27 % de la gente en el hexágono equivocado.** Es «por cantidad de manzanos», y de los 20 hexágonos más poblados acierta 1. La regla de la ciudad simulada del [geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail) (densidad que cae con la distancia al centro) mueve al 35 % y acierta 0 de 20. Sumando a hexágonos de ~5 km² el error de la mejor regla baja a 25 %: sirve para comparar distritos, no para elegir una esquina.
 
 **Dónde falla.** La regla no ve la densidad: pone gente de más en la periferia, donde hay loteos con muchos manzanos y pocas casas, y de menos en los barrios consolidados. Los tres hexágonos donde más se queda corta: sur, a 10,1 km del centro, con 11.430 personas según el censo y 2.147 según la regla; sureste, a 8,2 km del centro, con 7.871 personas según el censo y 2.802 según la regla; sureste, a 6,5 km del centro, con 7.966 personas según el censo y 3.041 según la regla.
 
-**Para un modelo de ubicación** (como el geomodelo del proyecto-1), la población por hexágono tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de población de más de 73 %. La tabla `outputs/hexagonos.csv` trae la población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar con cualquier capa H3.
+**Para un modelo de ubicación** (como el de geomodelo-retail), la población por hexágono tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de población de más de 73 %. La tabla `outputs/hexagonos.csv` trae la población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar con cualquier capa H3.
 
 ## Datos
 

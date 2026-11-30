@@ -107,7 +107,7 @@ regla. Se comparan cinco, todas con datos que se tienen sin el censo por manzano
 | Regla | Peso de cada hexágono |
 |---|---|
 | Igual en cada hexágono habitado | 1 si tiene al menos un manzano |
-| Densidad que cae con la distancia al centro | exp(−d / 6 km), la regla de la ciudad simulada del proyecto-1 |
+| Densidad que cae con la distancia al centro | exp(−d / 6 km), la regla de la ciudad simulada del geomodelo-retail |
 | Por cantidad de manzanos | número de manzanos |
 | Por área de los manzanos | m² amanzanados |
 | Área de los manzanos × distancia al centro | m² amanzanados × exp(−d / 6 km) |

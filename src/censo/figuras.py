@@ -1,4 +1,4 @@
-"""Figuras de `docs/img/`, con la misma paleta y tipografía que el proyecto-1."""
+"""Figuras de `docs/img/`, con la misma paleta y tipografía que el geomodelo-retail."""
 
 from __future__ import annotations
 

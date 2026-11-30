@@ -29,7 +29,7 @@ from censo.datos import Censo
 from censo.indicadores import spearman
 
 # Escala de la densidad que cae con la distancia al centro: la de la ciudad simulada del
-# proyecto-1 (densidad = 9.500 hab/km² × exp(−d / 6 km), sin el término vial ni el ruido).
+# geomodelo-retail (densidad = 9.500 hab/km² × exp(−d / 6 km), sin el término vial ni el ruido).
 ESCALA_CENTRO_KM = 6.0
 N_MAS_POBLADOS = 20
 
@@ -52,7 +52,7 @@ REGLAS: tuple[Regla, ...] = (
     Regla(
         "centro",
         "Densidad que cae con la distancia al centro",
-        f"peso exp(−distancia / {ESCALA_CENTRO_KM:g} km), la regla de la ciudad simulada del proyecto-1",
+        f"peso exp(−distancia / {ESCALA_CENTRO_KM:g} km), la regla de la ciudad simulada del geomodelo-retail",
         lambda c: np.exp(-c.dist_centro_km / ESCALA_CENTRO_KM),
     ),
     Regla(

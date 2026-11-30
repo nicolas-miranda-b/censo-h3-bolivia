@@ -37,8 +37,8 @@ dev = [
 censo = "censo.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/nicolas-miranda-b/proyecto-6"
-Repository = "https://github.com/nicolas-miranda-b/proyecto-6"
+Homepage = "https://github.com/nicolas-miranda-b/censo-h3-bolivia"
+Repository = "https://github.com/nicolas-miranda-b/censo-h3-bolivia"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/censo"]
