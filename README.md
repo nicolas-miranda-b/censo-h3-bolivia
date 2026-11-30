@@ -1,6 +1,6 @@
 # Censo 2024 por hexágono: cuánta gente vive en cada barrio de Santa Cruz, y cuánto se equivoca quien la estima sin el censo
 
-[![CI](https://github.com/nicolas-miranda-b/proyecto-6/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/proyecto-6/actions/workflows/ci.yml)
+[![CI](https://github.com/nicolas-miranda-b/censo-h3-bolivia/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/censo-h3-bolivia/actions/workflows/ci.yml)
 
 Un caso de datos, no solo una descarga: el Censo de Población y Vivienda 2024 del INE de Bolivia, bajado
 del geoportal público **por hexágono H3** en los seis municipios del área metropolitana de Santa Cruz de la
@@ -8,7 +8,7 @@ Sierra, **sin romper el secreto estadístico**, validado contra el total oficial
 lista para un modelo de ubicación (población, hogares, 11 indicadores y un índice de nivel socioeconómico).
 Con esa tabla se mide algo que casi nunca se mide: **cuánta gente queda en el hexágono equivocado** cuando la
 población se reparte con una regla barata, como la que usa la ciudad simulada del
-[proyecto-1](https://github.com/nicolas-miranda-b/proyecto-1).
+[geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail).
 
 > **Datos reales.** Todas las cifras salen de las fichas resumen del
 > [geoportal del Censo 2024](https://geoportal.ine.gob.bo) (Instituto Nacional de Estadística de Bolivia),
@@ -29,7 +29,7 @@ instead of block-level census data. `make reproducir` regenerates every number a
 `make extraer` re-downloads from the geoportal.
 
 <!-- cifras-ingles:inicio -->
-**Result** (real data, INE Bolivia 2024 census): 2,062,326 people in 6 municipalities, 1,933 resolution-8 hexagons; the table covers 99.90 % of the official total and reconciles with it. Without block-level census data, the best cheap rule (allocating by the number of city blocks) puts 27 % of people in the wrong hexagon and finds 1 of the 20 most populated ones; the distance-decay rule behind proyecto-1's simulated city misplaces 35 % and finds 0. A five-indicator socioeconomic index (Cronbach's alpha 0.73) is cut into population quintiles.
+**Result** (real data, INE Bolivia 2024 census): 2,062,326 people in 6 municipalities, 1,933 resolution-8 hexagons; the table covers 99.90 % of the official total and reconciles with it. Without block-level census data, the best cheap rule (allocating by the number of city blocks) puts 27 % of people in the wrong hexagon and finds 1 of the 20 most populated ones; the distance-decay rule behind geomodelo-retail's simulated city misplaces 35 % and finds 0. A five-indicator socioeconomic index (Cronbach's alpha 0.73) is cut into population quintiles.
 <!-- cifras-ingles:fin -->
 
 ## La pregunta
@@ -46,11 +46,11 @@ regla, y cambia eso cuáles parecen los barrios más poblados?**
 <!-- cifras:inicio -->
 **2.062.326 personas** en los 6 municipios del área metropolitana, en 35.279 manzanos y 1.933 hexágonos H3 de resolución 8. La tabla cubre al **99,90 %** de esa gente: 1.583 hexágonos con su propia ficha del INE, 113 estimados a partir de un grupo y 237 sin dato (2.163 personas que el INE no publica a esa escala).
 
-**Sin el censo por manzano, la mejor regla barata deja al 27 % de la gente en el hexágono equivocado.** Es «por cantidad de manzanos», y de los 20 hexágonos más poblados acierta 1. La regla de la ciudad simulada del [proyecto-1](https://github.com/nicolas-miranda-b/proyecto-1) (densidad que cae con la distancia al centro) mueve al 35 % y acierta 0 de 20. Sumando a hexágonos de ~5 km² el error de la mejor regla baja a 25 %: sirve para comparar distritos, no para elegir una esquina.
+**Sin el censo por manzano, la mejor regla barata deja al 27 % de la gente en el hexágono equivocado.** Es «por cantidad de manzanos», y de los 20 hexágonos más poblados acierta 1. La regla de la ciudad simulada del [geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail) (densidad que cae con la distancia al centro) mueve al 35 % y acierta 0 de 20. Sumando a hexágonos de ~5 km² el error de la mejor regla baja a 25 %: sirve para comparar distritos, no para elegir una esquina.
 
 **Dónde falla.** La regla no ve la densidad: pone gente de más en la periferia, donde hay loteos con muchos manzanos y pocas casas, y de menos en los barrios consolidados. Los tres hexágonos donde más se queda corta: sur, a 10,1 km del centro, con 11.430 personas según el censo y 2.147 según la regla; sureste, a 8,2 km del centro, con 7.871 personas según el censo y 2.802 según la regla; sureste, a 6,5 km del centro, con 7.966 personas según el censo y 3.041 según la regla.
 
-**Para un modelo de ubicación** (como el geomodelo del proyecto-1), la población por hexágono tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de población de más de 73 %. La tabla `outputs/hexagonos.csv` trae la población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar con cualquier capa H3.
+**Para un modelo de ubicación** (como el de geomodelo-retail), la población por hexágono tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de población de más de 73 %. La tabla `outputs/hexagonos.csv` trae la población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar con cualquier capa H3.
 <!-- cifras:fin -->
 
 ![Habitantes por km² en el área metropolitana](docs/img/poblacion.png)

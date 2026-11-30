@@ -69,7 +69,7 @@ def bloque_principal(res: Resultado) -> str:
         f"**Sin el censo por manzano, la mejor regla barata deja al {pct(mejor.mal_ubicada, 0)} de la gente en el "
         f"hexágono equivocado.** Es «{regla(mejor.clave).nombre.lower()}», y de los {N_MAS_POBLADOS} hexágonos "
         f"más poblados acierta {mejor.acierto_top}. La regla de la ciudad simulada del "
-        f"[proyecto-1](https://github.com/nicolas-miranda-b/proyecto-1) (densidad que cae con la distancia "
+        f"[geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail) (densidad que cae con la distancia "
         f"al centro) mueve al {pct(centro.mal_ubicada, 0)} y acierta {centro.acierto_top} de "
         f"{N_MAS_POBLADOS}. Sumando a hexágonos de {LADO[7]} el error de la mejor regla baja a "
         f"{pct(m7.mal_ubicada, 0)}: sirve para comparar distritos, no para elegir una esquina.",
@@ -83,7 +83,7 @@ def bloque_principal(res: Resultado) -> str:
         )
         + ".",
         "",
-        "**Para un modelo de ubicación** (como el geomodelo del proyecto-1), la población por hexágono "
+        "**Para un modelo de ubicación** (como el de geomodelo-retail), la población por hexágono "
         "tiene que salir del censo: con la mejor regla, la mitad de los hexágonos tiene un error de "
         f"población de más de {pct(mejor.error_mediano, 0)}. La tabla `outputs/hexagonos.csv` trae la "
         "población, los hogares, 11 indicadores y el nivel socioeconómico de cada hexágono, lista para cruzar "
@@ -108,7 +108,7 @@ def bloque_ingles(res: Resultado) -> str:
         f" of the official total and reconciles with it. Without block-level census data, the best cheap rule "
         f"(allocating by {nombres_en[mejor.clave]}) puts {pct(mejor.mal_ubicada, 0)} of people in the wrong "
         f"hexagon and finds {mejor.acierto_top} of the {N_MAS_POBLADOS} most populated ones; the distance-decay "
-        f"rule behind proyecto-1's simulated city misplaces {pct(centro.mal_ubicada, 0)} and finds "
+        f"rule behind geomodelo-retail's simulated city misplaces {pct(centro.mal_ubicada, 0)} and finds "
         f"{centro.acierto_top}. A five-indicator socioeconomic index (Cronbach's alpha "
         f"{decimal(res.nse.alfa_cronbach, 2).replace(',', '.')}) is cut into population quintiles."
     )

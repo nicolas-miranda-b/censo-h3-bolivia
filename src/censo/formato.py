@@ -1,4 +1,4 @@
-"""Cifras en español: punto de miles y coma decimal (mismo formato que el proyecto-1)."""
+"""Cifras en español: punto de miles y coma decimal (mismo formato que el geomodelo-retail)."""
 
 from __future__ import annotations
 
