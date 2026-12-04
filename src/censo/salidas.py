@@ -8,11 +8,13 @@ import math
 from pathlib import Path
 from typing import Any
 
-from censo import config
+import numpy as np
+
+from censo import config, espacial, ruido
 from censo.geo import zona
-from censo.indicadores import COMPONENTES_NSE, INDICADORES
+from censo.indicadores import COMPONENTES_NSE, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
 from censo.linea_base import N_MAS_POBLADOS, REGLAS
-from censo.pipeline import Resultado
+from censo.pipeline import PISO_RELATIVO, Resultado
 
 COLUMNAS_BASICAS = (
     ("poblacion", "edad__total"),
@@ -49,6 +51,120 @@ def tabla_hexagonos(res: Resultado) -> list[dict[str, str]]:
         fila["nse_quintil"] = _num(float(res.nse.quintil[i]), 0)
         filas.append(fila)
     return filas
+
+
+def resumen_autocorrelacion(res: Resultado) -> dict[str, Any]:
+    """I de Moran y LISA del error de la mejor regla, y el I de las demás como comparación."""
+    c = res.censo
+    mejor = res.mejor_regla().clave
+    a = res.espacial[mejor]
+    cl = np.array(a.local.cluster)
+    real = c.poblacion[a.indices]
+    est = real + a.error
+    dist = c.dist_centro_km[a.indices]
+    abs_total = float(np.abs(a.error).sum())
+
+    def clusteres(k: str) -> dict[str, Any]:
+        m = cl == k
+        return {
+            "hexagonos": int(m.sum()),
+            "personas_censo": round(float(real[m].sum())),
+            "personas_regla": round(float(est[m].sum())),
+            "distancia_mediana_km": round(float(np.median(dist[m])), 1) if m.any() else None,
+        }
+
+    return {
+        "regla": mejor,
+        "error": "estimada − censo, en personas, en los hexágonos con ficha propia",
+        "vecinos": "contigüidad H3 (grid_disk(h, 1)), pesos estandarizados por fila; sin islas",
+        "permutaciones": espacial.PERMUTACIONES,
+        "semilla": espacial.SEMILLA,
+        "alfa": espacial.ALFA,
+        "hexagonos": a.moran.n,
+        "islas": a.islas,
+        "moran_i": round(a.moran.i, 4),
+        "esperado": round(a.moran.esperado, 5),
+        "p": round(a.moran.p, 4),
+        "z": round(a.moran.z, 1),
+        "clusteres": {k: clusteres(k) for k in espacial.CUADRANTES},
+        "no_significativos": int((cl == espacial.NO_SIGNIFICATIVO).sum()),
+        "clusteres_azar": {k: round(v, 1) for k, v in res.clusteres_azar.items() if k != espacial.NO_SIGNIFICATIVO},
+        "error_absoluto_en_aa_bb": round(float(np.abs(a.error[(cl == "AA") | (cl == "BB")]).sum()) / abs_total, 4),
+        "bandas": [
+            {"desde_km": b.desde_km, "hasta_km": b.hasta_km, "hexagonos": b.hexagonos, **b.clusteres}
+            for b in espacial.por_banda(dist, a.local.cluster)
+        ],
+        "relativo": {
+            "error": f"(estimada − censo) / max(censo, {PISO_RELATIVO:g})",
+            "moran_i": round(res.espacial_relativo.moran.i, 4),
+            "p": round(res.espacial_relativo.moran.p, 4),
+            "aa": res.espacial_relativo.local.contar()["AA"],
+            "bb": res.espacial_relativo.local.contar()["BB"],
+        },
+        "por_regla": [
+            {
+                "clave": r.clave,
+                "moran_i": round(res.espacial[r.clave].moran.i, 4),
+                "p": round(res.espacial[r.clave].moran.p, 4),
+                "z": round(res.espacial[r.clave].moran.z, 1),
+                "aa": res.espacial[r.clave].local.contar()["AA"],
+                "bb": res.espacial[r.clave].local.contar()["BB"],
+            }
+            for r in REGLAS
+        ],
+    }
+
+
+def resumen_ruido(res: Resultado) -> dict[str, Any]:
+    """Cuántos hexágonos y cuánta gente tienen indicadores ruidosos, y si la tabla por quintil cambia sin ellos."""
+    c, iv = res.censo, res.intervalos
+    con = ~c.mascara("sin_dato")
+    rui = iv.algun_ruidoso & con
+    pob = c.poblacion
+    completa = tabla_quintiles(c, res.nse.quintil)
+    sin = tabla_quintiles(c, res.nse.quintil, excluir=rui)
+    cambios = [
+        (abs(b.fraccion(k) - a.fraccion(k)) * 100, k, a.quintil)
+        for a, b in zip(completa, sin, strict=True)
+        for k in INDICADORES_QUINTIL
+    ]
+    maximo = max(cambios)
+    enteros = sum(
+        round(a.fraccion(k) * 100) != round(b.fraccion(k) * 100)
+        for a, b in zip(completa, sin, strict=True)
+        for k in INDICADORES_QUINTIL
+    )
+    web = list(ruido.INDICADORES_WEB.values())
+    saltos = [
+        abs(completa[q + 1].fraccion(k) - completa[q].fraccion(k)) * 100 for k in web for q in range(len(completa) - 1)
+    ]
+    return {
+        "metodo": "intervalo de Wilson al 95 % con el numerador y el denominador de la ficha",
+        "umbral_pp": iv.umbral_pp,
+        "indicadores": dict(ruido.INDICADORES_WEB),
+        "hexagonos": int(con.sum()),
+        "personas": round(float(np.nansum(pob[con]))),
+        "hexagonos_ruidosos": int(rui.sum()),
+        "personas_ruidosos": round(float(np.nansum(pob[rui]))),
+        "grupo_r7_ruidosos": int((rui & c.mascara("grupo_r7")).sum()),
+        "grupo_r7": int(c.mascara("grupo_r7").sum()),
+        "salto_max_quintiles_pp": round(max(saltos), 1),
+        "por_indicador": {
+            k: {
+                "ruidosos": int((iv.ruidoso(k) & con).sum()),
+                "ancho_mediano_pp": round(float(np.nanmedian(iv.ancho_pp(k)[con])), 1),
+                "ancho_p90_pp": round(float(np.nanpercentile(iv.ancho_pp(k)[con], 90)), 1),
+            }
+            for k in ruido.INDICADORES_WEB
+        },
+        "sensibilidad_quintiles": {
+            "max_cambio_pp": round(maximo[0], 2),
+            "indicador": maximo[1],
+            "quintil": maximo[2],
+            "celdas_que_cambian_al_entero": enteros,
+            "celdas": len(cambios),
+        },
+    }
 
 
 def resumen(res: Resultado) -> dict[str, Any]:
@@ -94,6 +210,8 @@ def resumen(res: Resultado) -> dict[str, Any]:
                 for e in res.errores
             ],
         },
+        "autocorrelacion": resumen_autocorrelacion(res),
+        "ruido": resumen_ruido(res),
     }
 
 
@@ -150,6 +268,6 @@ def escribir_salidas(res: Resultado, destino: Path = config.SALIDAS) -> list[Pat
     rutas.append(mun)
 
     rj = destino / "resumen.json"
-    rj.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    rj.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     rutas.append(rj)
     return rutas

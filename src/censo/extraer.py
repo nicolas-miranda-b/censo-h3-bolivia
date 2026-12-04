@@ -149,7 +149,7 @@ def descargar(cliente: ClienteINE | None = None, crudo: Path = CRUDO) -> None:
         if not ruta.exists():
             _log(f"Bajando los polígonos de los manzanos de {nombre}…")
             ruta.parent.mkdir(parents=True, exist_ok=True)
-            ruta.write_text(json.dumps(cliente.manzanos(mun), ensure_ascii=False), encoding="utf-8")
+            ruta.write_text(json.dumps(cliente.manzanos(mun), ensure_ascii=False), encoding="utf-8", newline="\n")
     manzanos = todos_los_manzanos(crudo)
     escribir_manzanos(manzanos)
 
@@ -189,7 +189,9 @@ def descargar(cliente: ClienteINE | None = None, crudo: Path = CRUDO) -> None:
             "viviendas": v.get("cantidad_viviendas"),
             "manzanos": len(codigos),
         }
-        TOTALES_JSON.write_text(json.dumps(totales, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        TOTALES_JSON.write_text(
+            json.dumps(totales, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
 
 
 def consolidar(crudo: Path = CRUDO) -> None:
