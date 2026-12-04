@@ -124,8 +124,68 @@ ficha propia), así que el error es solo de ubicación. Se mide con:
 La **sensibilidad a la escala** repite todo sumando los hexágonos a resolución 7 (~5 km²) y 6
 (~36 km²): un distrito entero se estima mejor que un barrio.
 
-## 8. Reproducibilidad
+## 8. Dónde falla la regla: I de Moran y LISA (`espacial.py`)
+
+La «población mal ubicada» dice cuánto se equivoca una regla, no dónde. Para saber si falla al azar
+o en zonas enteras se mide la **autocorrelación espacial de su error**.
+
+* **Error.** e = personas que pone la regla − personas del censo, en cada hexágono con ficha propia
+  (resolución 8). Es la cantidad que suma el índice de disimilitud (½ Σ |e| / Σ censo), así que el
+  mapa de clústeres explica directamente la cifra principal. Un error relativo daría el mismo peso a
+  un hexágono de 20 personas que a uno de 8.000; se informa como sensibilidad con un piso:
+  e / max(censo, 500).
+* **Vecinos.** Contigüidad H3: los hasta 6 hexágonos de `h3.grid_disk(h, 1)` que también están en el
+  análisis. Pesos estandarizados por fila (cada vecino pesa 1/k). Un hexágono sin vecinos (isla) queda
+  fuera.
+* **I global.** Con z = e − media(e): I = Σᵢ zᵢ (Wz)ᵢ / Σᵢ zᵢ². Bajo aleatoriedad, E[I] = −1/(n − 1).
+* **I local (LISA).** Iᵢ = zᵢ (Wz)ᵢ / m₂, con m₂ = Σ z² / n. «Alto-alto» (AA): zᵢ > 0 y (Wz)ᵢ > 0, la
+  regla pone gente de más en el hexágono y en sus vecinos; «bajo-bajo» (BB): los dos negativos;
+  «AB» y «BA», atípicos.
+* **Inferencia.** 999 permutaciones con semilla fija. Para el global se permutan los errores entre los
+  hexágonos. Para el local, permutación condicional: con zᵢ fijo, sus k vecinos se sortean entre los
+  otros n − 1 (las mismas posiciones sorteadas para todos los hexágonos, como hace `esda`). El p es
+  el pseudo p de una cola en la dirección de lo observado: (simulaciones al menos tan extremas + 1) /
+  (999 + 1). La significancia se decide contando simulaciones (enteros) y comparando flotantes con
+  una tolerancia de 10⁻⁹ desvíos, para que un último bit distinto entre Windows y Linux no cambie un
+  hexágono de clúster.
+* **Líneas base.** El I esperado sin patrón; el mismo análisis con las otras cuatro reglas; y, para
+  los clústeres, los mismos errores barajados 20 veces entre los hexágonos (con una prueba por
+  hexágono al 5 %, el azar solo ya marca algunos).
+* **Pruebas.** `tests/test_espacial.py` compara el I global y local con un caso de 4 celdas en línea
+  calculado a mano, verifica que con datos al azar el I promedio queda en −1/(n − 1) y que el
+  resultado no depende de la semilla en lo que importa.
+
+Implementación propia con numpy en vez de `pysal`/`esda`: el análisis necesita una sola matriz de
+pesos y dos estadísticos, y así no entra una dependencia pesada.
+
+## 9. Indicadores ruidosos (`ruido.py`)
+
+El censo cuenta a todos: no hay error de muestreo. Pero si un porcentaje por hexágono se usa como la
+propensión del barrio (para ordenar zonas o alimentar un modelo), uno calculado sobre 40 personas
+cambia mucho con dos casos más o menos. Se mide con el **intervalo de Wilson al 95 %** de la
+proporción x / n, con x y n de la ficha: no se sale de [0, 1] y no colapsa cuando x = 0 o x = n.
+
+* **Qué indicadores.** Los cuatro que muestra la página: educación superior (sobre personas de 19
+  años o más), caja o seguro privado (sobre personas), internet (sobre hogares) y automedicación
+  (sobre personas).
+* **Umbral.** Un indicador es ruidoso si el intervalo mide más de 20 puntos; un hexágono, si alguno
+  de los cuatro lo es. 20 puntos es más que el salto más grande entre dos quintiles de NSE vecinos
+  en esos cuatro indicadores (el README da la cifra): con un intervalo así, el hexágono no se puede
+  ubicar ni en su quintil. El ancho se compara redondeado a centésimas de punto.
+* **Grupos.** Un hexágono `grupo_r7` tiene valores repartidos desde la ficha de su grupo. Su
+  intervalo es el del grupo: se suman los valores de los hexágonos del grupo, que devuelven el conteo
+  publicado de la ficha del grupo. No se desagrega nada.
+* **Secreto estadístico.** Solo numeradores y denominadores que el INE publica en una ficha; nada
+  se resta ni se combina para despejar un valor que el INE no publica.
+* **Supuestos.** El intervalo es optimista: supone personas independientes, y las de un mismo hogar
+  se parecen (el denominador efectivo es menor).
+* **Sensibilidad.** La tabla por quintil se recalcula sin los hexágonos ruidosos (sin cambiar el
+  quintil de nadie) y se informa el cambio máximo.
+
+## 10. Reproducibilidad
 
 `make extraer` es lo único que usa la red. `make reproducir` (build + report + export-web) lee las
-tablas versionadas de `data/` y no tiene azar: el CI lo corre en cada cambio y verifica que
-`outputs/` y el README salgan iguales (`git diff --exit-code`).
+tablas versionadas de `data/`. El único azar son las permutaciones del I de Moran, con semilla fija
+(`espacial.SEMILLA`) y un generador de numpy (PCG64) que da la misma secuencia en todas las
+plataformas. El CI lo corre en cada cambio y verifica que `outputs/` y el README salgan iguales
+(`git diff --exit-code`).
