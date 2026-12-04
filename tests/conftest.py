@@ -58,6 +58,7 @@ def armar_censo(n_anillos: int = 3, semilla: int = 7) -> Censo:
         celdas=celdas,
         municipios=("070101",) * n,
         fuente=tuple(fuente),
+        grupo=("",) * n,
         manzanos=np.maximum(1, np.round(pob / 150)).astype(np.int64),
         area_manzanos_km2=np.maximum(0.01, pob / 20000) * rng.uniform(0.7, 1.3, n),
         lat=lat,

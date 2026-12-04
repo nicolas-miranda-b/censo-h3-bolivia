@@ -24,6 +24,7 @@ class Censo:
     celdas: tuple[str, ...]
     municipios: tuple[str, ...]
     fuente: tuple[str, ...]
+    grupo: tuple[str, ...]  # padre H3 del grupo para `grupo_r7`; "" en el resto
     manzanos: NDArray[np.int64]
     area_manzanos_km2: NDArray[np.float64]
     lat: NDArray[np.float64]
@@ -82,6 +83,7 @@ def cargar_censo(ruta: Path = CENSO_CSV, centro: tuple[float, float] = CENTRO) -
         celdas=celdas,
         municipios=tuple(r["municipios"] for r in filas),
         fuente=fuentes,
+        grupo=tuple(r["grupo"] for r in filas),
         manzanos=np.array([int(r["manzanos"]) for r in filas], dtype=np.int64),
         area_manzanos_km2=np.array([float(r["area_manzanos_m2"]) / 1e6 for r in filas]),
         lat=lat,
