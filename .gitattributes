@@ -1,0 +1,6 @@
+# Texto con fin de línea LF en todas las máquinas (el CI compara outputs/ y el README byte a byte).
+* text=auto eol=lf
+
+# Binarios: sin conversión de fin de línea ni diff de texto.
+*.png binary
+*.xlsx binary

@@ -183,5 +183,200 @@
         "error_mediano": 0.8386
       }
     ]
+  },
+  "autocorrelacion": {
+    "regla": "manzanos",
+    "error": "estimada − censo, en personas, en los hexágonos con ficha propia",
+    "vecinos": "contigüidad H3 (grid_disk(h, 1)), pesos estandarizados por fila; sin islas",
+    "permutaciones": 999,
+    "semilla": 2024,
+    "alfa": 0.05,
+    "hexagonos": 1570,
+    "islas": 13,
+    "moran_i": 0.7232,
+    "esperado": -0.00064,
+    "p": 0.001,
+    "z": 41.5,
+    "clusteres": {
+      "AA": {
+        "hexagonos": 290,
+        "personas_censo": 135634,
+        "personas_regla": 362463,
+        "distancia_mediana_km": 17.9
+      },
+      "BB": {
+        "hexagonos": 257,
+        "personas_censo": 1124803,
+        "personas_regla": 660531,
+        "distancia_mediana_km": 6.4
+      },
+      "AB": {
+        "hexagonos": 13,
+        "personas_censo": 20017,
+        "personas_regla": 22956,
+        "distancia_mediana_km": 6.2
+      },
+      "BA": {
+        "hexagonos": 1,
+        "personas_censo": 959,
+        "personas_regla": 894,
+        "distancia_mediana_km": 31.2
+      }
+    },
+    "no_significativos": 1009,
+    "clusteres_azar": {
+      "AA": 54.2,
+      "BB": 22.4,
+      "AB": 54.2,
+      "BA": 22.8
+    },
+    "error_absoluto_en_aa_bb": 0.6277,
+    "bandas": [
+      {
+        "desde_km": 0.0,
+        "hasta_km": 3.0,
+        "hexagonos": 37,
+        "AA": 0,
+        "BB": 34,
+        "AB": 1,
+        "BA": 0,
+        "ns": 2
+      },
+      {
+        "desde_km": 3.0,
+        "hasta_km": 6.0,
+        "hexagonos": 113,
+        "AA": 0,
+        "BB": 83,
+        "AB": 5,
+        "BA": 0,
+        "ns": 25
+      },
+      {
+        "desde_km": 6.0,
+        "hasta_km": 10.0,
+        "hexagonos": 219,
+        "AA": 3,
+        "BB": 118,
+        "AB": 5,
+        "BA": 0,
+        "ns": 93
+      },
+      {
+        "desde_km": 10.0,
+        "hasta_km": 15.0,
+        "hexagonos": 322,
+        "AA": 54,
+        "BB": 22,
+        "AB": 2,
+        "BA": 0,
+        "ns": 244
+      },
+      {
+        "desde_km": 15.0,
+        "hasta_km": null,
+        "hexagonos": 879,
+        "AA": 233,
+        "BB": 0,
+        "AB": 0,
+        "BA": 1,
+        "ns": 645
+      }
+    ],
+    "relativo": {
+      "error": "(estimada − censo) / max(censo, 500)",
+      "moran_i": 0.6041,
+      "p": 0.001,
+      "aa": 241,
+      "bb": 373
+    },
+    "por_regla": [
+      {
+        "clave": "uniforme",
+        "moran_i": 0.795,
+        "p": 0.001,
+        "z": 45.0,
+        "aa": 319,
+        "bb": 292
+      },
+      {
+        "clave": "centro",
+        "moran_i": 0.7024,
+        "p": 0.001,
+        "z": 42.1,
+        "aa": 158,
+        "bb": 222
+      },
+      {
+        "clave": "manzanos",
+        "moran_i": 0.7232,
+        "p": 0.001,
+        "z": 41.5,
+        "aa": 290,
+        "bb": 257
+      },
+      {
+        "clave": "area_manzanos",
+        "moran_i": 0.6412,
+        "p": 0.001,
+        "z": 37.2,
+        "aa": 168,
+        "bb": 279
+      },
+      {
+        "clave": "area_centro",
+        "moran_i": 0.5564,
+        "p": 0.001,
+        "z": 32.7,
+        "aa": 150,
+        "bb": 217
+      }
+    ]
+  },
+  "ruido": {
+    "metodo": "intervalo de Wilson al 95 % con el numerador y el denominador de la ficha",
+    "umbral_pp": 20.0,
+    "indicadores": {
+      "sup": "superior",
+      "seg": "seguro",
+      "int": "internet",
+      "auto": "automedica"
+    },
+    "hexagonos": 1696,
+    "personas": 2060163,
+    "hexagonos_ruidosos": 678,
+    "personas_ruidosos": 53887,
+    "grupo_r7_ruidosos": 113,
+    "grupo_r7": 113,
+    "salto_max_quintiles_pp": 19.0,
+    "por_indicador": {
+      "sup": {
+        "ruidosos": 383,
+        "ancho_mediano_pp": 9.5,
+        "ancho_p90_pp": 27.3
+      },
+      "seg": {
+        "ruidosos": 146,
+        "ancho_mediano_pp": 6.0,
+        "ancho_p90_pp": 18.4
+      },
+      "int": {
+        "ruidosos": 671,
+        "ancho_mediano_pp": 14.8,
+        "ancho_p90_pp": 48.6
+      },
+      "auto": {
+        "ruidosos": 359,
+        "ancho_mediano_pp": 9.5,
+        "ancho_p90_pp": 28.8
+      }
+    },
+    "sensibilidad_quintiles": {
+      "max_cambio_pp": 1.26,
+      "indicador": "internet",
+      "quintil": 1,
+      "celdas_que_cambian_al_entero": 3,
+      "celdas": 30
+    }
   }
 }

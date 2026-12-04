@@ -1,14 +1,35 @@
-# Censo 2024 por hexágono: cuánta gente vive en cada barrio de Santa Cruz, y cuánto se equivoca quien la estima sin el censo
+# Censo 2024 por hexágono: cuánta gente queda en el hexágono equivocado sin el censo, y dónde
 
 [![CI](https://github.com/nicolas-miranda-b/censo-h3-bolivia/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/censo-h3-bolivia/actions/workflows/ci.yml)
 
-Un caso de datos, no solo una descarga: el Censo de Población y Vivienda 2024 del INE de Bolivia, bajado
-del geoportal público **por hexágono H3** en los seis municipios del área metropolitana de Santa Cruz de la
-Sierra, **sin romper el secreto estadístico**, validado contra el total oficial y convertido en una tabla
-lista para un modelo de ubicación (población, hogares, 11 indicadores y un índice de nivel socioeconómico).
-Con esa tabla se mide algo que casi nunca se mide: **cuánta gente queda en el hexágono equivocado** cuando la
-población se reparte con una regla barata, como la que usa la ciudad simulada del
-[geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail).
+**La pregunta.** Sin el censo por manzano, la población de cada barrio se estima repartiendo el total del
+municipio con una regla barata. ¿Cuánta gente queda en el hexágono equivocado, y falla al azar o en zonas
+enteras? Respondido con el Censo 2024 del INE de Bolivia, por hexágono H3, en el área metropolitana de Santa Cruz.
+
+<!-- cifras-titular:inicio -->
+| Qué se midió | Resultado | Contra qué |
+|---|---|---|
+| Personas y hexágonos | **2.062.326** personas en **1.933** hexágonos H3 de resolución 8 (6 municipios, 35.279 manzanos) | Total oficial del geoportal |
+| Cobertura | **99,90 %** del total oficial; 2.163 personas en 237 hexágonos que el INE no publica | Sin reconstruir nada que el INE reserva |
+| Gente en el hexágono equivocado, mejor regla («por cantidad de manzanos») | **27 %** (unas 552.000 personas) | Peor regla («igual en cada hexágono habitado»): 52 % |
+| I de Moran del error de la mejor regla | **0,72** (p = 0,001, 999 permutaciones) | Sin patrón: −0,0006; peor regla: 0,80 |
+| Dónde se concentra | Le **falta** gente en **257** hexágonos agrupados a 6,4 km de la plaza (mediana): 1.124.803 personas, la regla pone 660.531. Le **sobra** en **290** a 17,9 km | Con los mismos errores al azar: 22 y 54 hexágonos |
+| Gente en hexágonos con indicadores ruidosos | **53.887** personas (2,6 %) en **678** de 1.696 hexágonos con dato | Ruidoso = intervalo de Wilson al 95 % de más de 20 puntos; sin ellos la tabla por quintil se mueve 1,3 puntos como mucho |
+<!-- cifras-titular:fin -->
+
+![Clústeres del error de la mejor regla: le falta gente en el centro y le sobra en la periferia](docs/img/lisa.png)
+
+**In English.** Bolivia's 2024 census (INE) pulled from the public geoportal one H3 hexagon at a time for the six
+municipalities of the Santa Cruz de la Sierra metro area, without breaking statistical disclosure control:
+hexagons the INE will not publish are only ever merged upwards with other unpublished hexagons, never
+differenced against published ones. The question: how many people end up in the wrong hexagon when population
+is spread with a cheap rule instead of block-level census data, and does the rule fail at random or in whole
+areas? `make reproducir` regenerates every number and figure below offline; `make extraer` re-downloads from
+the geoportal.
+
+<!-- cifras-ingles:inicio -->
+**Result** (real data, INE Bolivia 2024 census): 2,062,326 people in 6 municipalities, 1,933 resolution-8 hexagons; the table covers 99.90 % of the official total and reconciles with it. Without block-level census data, the best cheap rule (allocating by the number of city blocks) puts 27 % of people in the wrong hexagon and finds 1 of the 20 most populated ones; the distance-decay rule behind geomodelo-retail's simulated city misplaces 35 % and finds 0; the worst rule (an equal share per inhabited hexagon) misplaces 52 %. **The error is spatially clustered, not noise**: Moran's I of the best rule's error is 0.72 (p = 0.001, 999 permutations; -0.0006 expected with no pattern). It misses people in 257 clustered hexagons around the centre (median 6.4 km from the main square; 1,124,803 residents, the rule puts 660,531) and over-allocates in 290 on the fringe (median 17.9 km); shuffling the same errors yields 22 and 54. Small denominators make some percentages noisy: 53,887 people (2.6 %) live in the 678 hexagons where at least one 95 % Wilson interval is wider than 20 points, and dropping them moves the socioeconomic quintile table by at most 1.3 points. A five-indicator socioeconomic index (Cronbach's alpha 0.73) is cut into population quintiles.
+<!-- cifras-ingles:fin -->
 
 > **Datos reales.** Todas las cifras salen de las fichas resumen del
 > [geoportal del Censo 2024](https://geoportal.ine.gob.bo) (Instituto Nacional de Estadística de Bolivia),
@@ -19,27 +40,20 @@ población se reparte con una regla barata, como la que usa la ciudad simulada d
 **Unidades.** Personas, hogares y km²; hexágonos H3 de **resolución 8** (~0,74 km², unos 460 m de lado).
 Hogar = vivienda particular con personas presentes, como en la ficha del INE.
 
-**In English.** Bolivia's 2024 census (INE) pulled from the public geoportal one H3 hexagon at a time for the six
-municipalities of the Santa Cruz de la Sierra metro area, without breaking statistical disclosure control:
-hexagons the INE will not publish are only ever merged upwards with other unpublished hexagons, never
-differenced against published ones. The table is reconciled with the official totals, checked for internal
-consistency and turned into population, households, eleven indicators and a socioeconomic index per hexagon.
-It then measures how many people end up in the wrong hexagon when population is spread with a cheap rule
-instead of block-level census data. `make reproducir` regenerates every number and figure below offline;
-`make extraer` re-downloads from the geoportal.
-
-<!-- cifras-ingles:inicio -->
-**Result** (real data, INE Bolivia 2024 census): 2,062,326 people in 6 municipalities, 1,933 resolution-8 hexagons; the table covers 99.90 % of the official total and reconciles with it. Without block-level census data, the best cheap rule (allocating by the number of city blocks) puts 27 % of people in the wrong hexagon and finds 1 of the 20 most populated ones; the distance-decay rule behind geomodelo-retail's simulated city misplaces 35 % and finds 0. A five-indicator socioeconomic index (Cronbach's alpha 0.73) is cut into population quintiles.
-<!-- cifras-ingles:fin -->
-
-## La pregunta
+## El caso
 
 Un modelo de ubicación (dónde abrir una farmacia, un supermercado o una sucursal) reparte la demanda por
-hexágono. La demanda empieza por cuánta gente vive en cada uno. El INE publica el total de cada municipio,
+hexágono, y la demanda empieza por cuánta gente vive en cada uno. El INE publica el total de cada municipio,
 pero la población por manzano está detrás de un geoportal que entrega una ficha en Excel por consulta. Lo
 habitual es saltearlo y repartir el total con una regla: por área, por cantidad de manzanos o con una
-densidad que cae con la distancia al centro. **¿Cuánta gente queda en el hexágono equivocado con cada
-regla, y cambia eso cuáles parecen los barrios más poblados?**
+densidad que cae con la distancia al centro, como la ciudad simulada del
+[geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail).
+
+Este repositorio baja el censo **por hexágono H3** en los seis municipios del área metropolitana, **sin
+romper el secreto estadístico**, lo valida contra el total oficial y lo convierte en una tabla lista para un
+modelo de ubicación (población, hogares, 11 indicadores y un índice de nivel socioeconómico). Con esa tabla
+mide tres cosas: **cuánta gente queda en el hexágono equivocado** con cada regla, **dónde** se concentra el
+error (I de Moran y LISA) y **qué porcentajes por hexágono son demasiado ruidosos** para usarlos solos.
 
 ## Respuesta
 
@@ -125,6 +139,45 @@ alcanza: ver las dos últimas columnas de la tabla.
 
 ![Dónde se equivoca la mejor regla](docs/img/error_regla.png)
 
+## Dónde falla la regla: el error se agrupa
+
+Si el error de una regla fuera ruido, un hexágono donde sobra gente tendría vecinos donde sobra o falta por
+igual. El **I de Moran** mide si los errores del mismo signo se juntan (≈ 0 sin patrón, cerca de 1 todo
+agrupado) y el **I de Moran local (LISA)** dice dónde. Error = personas que pone la regla − personas del censo
+(lo mismo que suma la «población mal ubicada»), en los hexágonos con ficha propia; vecinos = los hexágonos H3
+que se tocan, con pesos estandarizados por fila; significancia por 999 permutaciones con semilla fija, al 5 %.
+Implementación propia con numpy, probada contra un caso calculado a mano y contra datos al azar
+([Método](docs/metodo.md#8-dónde-falla-la-regla-i-de-moran-y-lisa-espacialpy)). El mapa está al
+[principio](#censo-2024-por-hexágono-cuánta-gente-queda-en-el-hexágono-equivocado-sin-el-censo-y-dónde).
+
+<!-- cifras-autocorrelacion:inicio -->
+| Regla | Mal ubicada (res 8) | I de Moran del error | z | Le sobra, agrupado (alto-alto) | Le falta, agrupado (bajo-bajo) |
+|---|---:|---:|---:|---:|---:|
+| Igual en cada hexágono habitado | 52 % | 0,80 | 45,0 | 319 | 292 |
+| Densidad que cae con la distancia al centro | 35 % | 0,70 | 42,1 | 158 | 222 |
+| **Por cantidad de manzanos** | 27 % | 0,72 | 41,5 | 290 | 257 |
+| Por área de los manzanos | 46 % | 0,64 | 37,2 | 168 | 279 |
+| Área de los manzanos × distancia al centro | 34 % | 0,56 | 32,7 | 150 | 217 |
+| Sin patrón (los errores de la mejor regla, barajados) | | −0,0006 | 0 | 54 | 22 |
+
+En los 1.570 hexágonos con ficha propia que tienen al menos un vecino (13 islas quedan fuera). Todas las reglas dan p = 0,001, el mínimo posible con 999 permutaciones: ninguna permutación se acerca al I observado. La última fila es la línea base de los clústeres: con una prueba por hexágono al 5 %, el azar solo ya marca algunos (promedio de 20 barajadas).
+
+| Distancia a la plaza | Hexágonos | Le falta gente, agrupado | Le sobra, agrupado | Atípicos | No significativos |
+|---|---:|---:|---:|---:|---:|
+| 0 a 3 km | 37 | 34 | 0 | 1 | 2 |
+| 3 a 6 km | 113 | 83 | 0 | 5 | 25 |
+| 6 a 10 km | 219 | 118 | 3 | 5 | 93 |
+| 10 a 15 km | 322 | 22 | 54 | 2 | 244 |
+| 15 km o más | 879 | 0 | 233 | 1 | 645 |
+
+Los 547 hexágonos de los dos clústeres juntan el 63 % del error absoluto de la regla. En el bajo-bajo viven 1.124.803 personas y la regla pone 660.531; en el alto-alto viven 135.634 y pone 362.463. Con el error relativo ((estimada − censo) / max(censo, 500)) en vez del error en personas, el I es 0,60 (p = 0,001): la conclusión no depende de la medida.
+<!-- cifras-autocorrelacion:fin -->
+
+«Le sobra, agrupado» (alto-alto): la regla pone gente de más en el hexágono y en sus vecinos. «Le falta,
+agrupado» (bajo-bajo): pone de menos en los dos. «Atípicos»: un hexágono al revés que sus vecinos. Con una
+prueba por hexágono al 5 %, algunos clústeres salen por azar: por eso la tabla trae la línea base de los mismos
+errores barajados. Las distancias son a la plaza 24 de Septiembre en línea recta (no son los anillos viales).
+
 ## Nivel socioeconómico
 
 Un índice con nombre y fórmula, no una caja negra: el promedio de cinco indicadores estandarizados (medias y
@@ -134,18 +187,42 @@ en los hexágonos de índice más bajo. Es una medida relativa dentro del área 
 <!-- cifras-nse:inicio -->
 Componentes: educación superior, caja de salud o seguro privado, internet en el hogar, gas por cañería, alcantarillado. Alfa de Cronbach 0,73; la menor correlación entre dos componentes es 0,21. Sacando cualquiera de los cinco, el orden de los hexágonos casi no cambia (correlación de rangos con el índice completo de 0,89 o más).
 
-| NSE | Personas | Educación superior | Caja o seguro privado | Internet | Gas por cañería | Alcantarillado | Se automedica o va a la farmacia sin receta |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 410.192 | 18 % | 10 % | 79 % | 9 % | 11 % | 47 % |
-| 2 | 413.277 | 27 % | 13 % | 85 % | 28 % | 28 % | 50 % |
-| 3 | 412.006 | 31 % | 15 % | 86 % | 31 % | 76 % | 51 % |
-| 4 | 409.927 | 43 % | 20 % | 88 % | 35 % | 84 % | 46 % |
-| 5 | 414.761 | 62 % | 33 % | 91 % | 48 % | 92 % | 39 % |
+| NSE | Hexágonos | Personas | Educación superior | Caja o seguro privado | Internet | Gas por cañería | Alcantarillado | Se automedica o va a la farmacia sin receta |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.020 | 410.192 | 18 % | 10 % | 79 % | 9 % | 11 % | 47 % |
+| 2 | 251 | 413.277 | 27 % | 13 % | 85 % | 28 % | 28 % | 50 % |
+| 3 | 138 | 412.006 | 31 % | 15 % | 86 % | 31 % | 76 % | 51 % |
+| 4 | 125 | 409.927 | 43 % | 20 % | 88 % | 35 % | 84 % | 46 % |
+| 5 | 162 | 414.761 | 62 % | 33 % | 91 % | 48 % | 92 % | 39 % |
 
-Cada celda es el cociente de las sumas del quintil (no el promedio de los hexágonos).
+Cada celda es el cociente de las sumas del quintil (no el promedio de los hexágonos). La misma tabla, con numerador y denominador, está en `outputs/web/censo.json` (clave `quintiles`).
 <!-- cifras-nse:fin -->
 
 ![Nivel socioeconómico por hexágono](docs/img/nse.png)
+
+## Indicadores ruidosos
+
+El censo cuenta a todos, así que no hay error de muestreo; pero un porcentaje sobre 40 personas se mueve
+mucho con pocos casos. Para cada hexágono y cada uno de los cuatro porcentajes que muestra la página
+(educación superior, caja o seguro privado, internet y automedicación) se calcula el **intervalo de Wilson al
+95 %** con el numerador y el denominador de la ficha, y el indicador es **ruidoso** si el intervalo mide más
+de 20 puntos. Solo se usan sumas que el INE publica: en los hexágonos estimados a partir de un grupo, el
+intervalo es el del grupo ([Método](docs/metodo.md#9-indicadores-ruidosos-ruidopy)).
+
+<!-- cifras-ruido:inicio -->
+| Indicador | Denominador | Ancho mediano del intervalo | 1 de cada 10 hexágonos, más de | Hexágonos con más de 20 puntos |
+|---|---|---:|---:|---:|
+| Educación superior | personas de 19 años o más | 9,5 puntos | 27,3 puntos | 383 |
+| Caja o seguro privado | personas | 6,0 puntos | 18,4 puntos | 146 |
+| Internet | hogares | 14,8 puntos | 48,6 puntos | 671 |
+| Se automedica | personas | 9,5 puntos | 28,8 puntos | 359 |
+
+**678 de los 1.696 hexágonos con dato tienen al menos uno de los cuatro porcentajes ruidosos, pero ahí vive poca gente: 53.887 personas, el 2,6 %.** Incluye a los 113 de 113 hexágonos estimados a partir de un grupo: su intervalo es el del grupo entero (la ficha que el INE publica), no el de cada hexágono.
+
+**Umbral: 20 puntos.** El salto más grande entre dos quintiles de NSE vecinos en estos cuatro indicadores es de 19,0 puntos: un intervalo más ancho que eso no deja saber ni en qué quintil está el hexágono.
+
+**Sensibilidad.** Sacando los hexágonos ruidosos de las sumas (sin cambiar el quintil de nadie), la tabla por quintil se mueve como mucho 1,26 puntos (internet, NSE 1); 3 de sus 30 celdas cambian al redondear al entero. La tabla no depende de ellos: pesan poco en sumas de 410.000 personas o más.
+<!-- cifras-ruido:fin -->
 
 ## Cómo usar la tabla en otro proyecto
 
@@ -166,6 +243,32 @@ poblacion = float(censo["888b2219a5fffff"]["poblacion"] or 0)  # vacío = sin da
 Para otra resolución, sumar `poblacion`, `hogares` y `viviendas` por padre H3 (`h3.cell_to_parent`) y
 recalcular los porcentajes desde `data/censo_h3r8.csv` (numerador y denominador), no promediarlos.
 
+## Para quien hace la página: `outputs/web/censo.json`
+
+Un solo JSON, compacto (sin espacios), que `make reproducir` regenera. Es un contrato: las claves de la
+primera versión no cambian de valor ni de tipo (`version` sigue en 1) y todo lo nuevo es aditivo. Los
+porcentajes van en puntos (0 a 100) y `null` es «sin dato».
+
+| Clave | Tipo | Qué es |
+|---|---|---|
+| `version`, `aviso`, `centro`, `resolucion`, `regla_mapa` | `number`, `string`, `[lat, lon]`, `number`, `string` | Como antes |
+| `reglas` | `{clave, nombre, descripcion}[]` | Las cinco reglas de reparto |
+| `resumen` | objeto | Lo mismo que `outputs/resumen.json`: cobertura, coherencia, NSE, línea base y, **nuevo**, `autocorrelacion` y `ruido` (abajo) |
+| `hexagonos[]` | objeto | Un hexágono por fila: `h3`, `f` (`"h"` ficha propia, `"g"` grupo, `"s"` sin dato), `pob`, `dens`, `nse` (1 a 5), `sup`, `seg`, `int`, `auto` (%), `est` (población según la regla del mapa) |
+| `hexagonos[].ic` | `number[8] \| null` | **Nuevo.** Intervalo de Wilson al 95 %, en % entero: `[sup_bajo, sup_alto, seg_bajo, seg_alto, int_bajo, int_alto, auto_bajo, auto_alto]`. `null` en `sin_dato`; en `"g"` es el del grupo |
+| `hexagonos[].r` | `0 \| 1 \| null` | **Nuevo.** 1 si alguno de los cuatro intervalos mide más que `resumen.ruido.umbral_pp` (decidido sin redondear) |
+| `hexagonos[].cl` | `"AA" \| "BB" \| "AB" \| "BA" \| "ns" \| null` | **Nuevo.** Clúster LISA del error de `regla_mapa`; `null` fuera del análisis (sin ficha propia o sin vecinos) |
+| `clusteres` | `{[código]: string}` | **Nuevo.** Qué quiere decir cada código de `cl` |
+| `quintiles.indicadores[]` | `{clave, nombre, descripcion, numerador: string[], denominador, definicion_denominador}` | **Nuevo.** Las seis columnas de la tabla por quintil del README, en orden |
+| `quintiles.filas[]` | `{nse, hexagonos, personas, valores: {[clave]: {pct, num, den}}}` | **Nuevo.** La tabla del README: `pct` = 100 × `num` / `den`, con las sumas del quintil (no promediar hexágonos) |
+| `quintiles.nota` | `string` | Cómo se calcula |
+| `resumen.autocorrelacion` | objeto | **Nuevo.** `regla`, `moran_i`, `esperado`, `p`, `z`, `permutaciones`, `semilla`, `hexagonos`, `islas`, `clusteres.{AA,BB,AB,BA}.{hexagonos, personas_censo, personas_regla, distancia_mediana_km}`, `clusteres_azar`, `bandas[]` (`desde_km`, `hasta_km`, `hexagonos`, `AA`, `BB`, `AB`, `BA`, `ns`), `relativo`, `por_regla[]` (`clave`, `moran_i`, `p`, `z`, `aa`, `bb`) |
+| `resumen.ruido` | objeto | **Nuevo.** `umbral_pp`, `hexagonos`, `personas`, `hexagonos_ruidosos`, `personas_ruidosos`, `por_indicador.{sup,seg,int,auto}.{ruidosos, ancho_mediano_pp, ancho_p90_pp}`, `salto_max_quintiles_pp`, `sensibilidad_quintiles` |
+
+Gráficas sugeridas: el mapa LISA como **capa** del mapa del censo (color por `cl`, gris para `"ns"`, tooltip con
+`pob` y `est`), y la tabla por quintil **leída de `quintiles`** en vez de recalcularla en el navegador. En el
+tooltip de un porcentaje, el intervalo de `ic` y una marca si `r` es 1.
+
 ## Límites
 
 * **Centroide, no área.** Un manzano entero va al hexágono que contiene su centroide. Un manzano grande que
@@ -174,8 +277,12 @@ recalcular los porcentajes desde `data/censo_h3r8.csv` (numerador y denominador)
   sus manzanos: suman bien, pero cada uno por separado es una estimación.
 * **Sin dato no es cero.** Los hexágonos `sin_dato` tienen gente que el INE no publica a esa escala; su
   total está en la conciliación, no en el mapa.
-* **Indicadores de una ficha pequeña.** Un porcentaje de un hexágono con 60 personas es ruidoso. Para
-  ordenar zonas conviene filtrar por población o sumar a resolución 7.
+* **Indicadores de una ficha pequeña.** Un porcentaje de un hexágono con 60 personas es ruidoso (ver
+  [Indicadores ruidosos](#indicadores-ruidosos)). Para ordenar zonas conviene descartar los marcados como
+  ruidosos o sumar a resolución 7. El intervalo de Wilson es optimista: supone personas independientes, y
+  las de un mismo hogar se parecen.
+* **Clústeres con muchas pruebas.** LISA hace una prueba por hexágono; al 5 % algunos salen por azar (la
+  tabla trae cuántos). El I global es una sola prueba y no tiene ese problema.
 * **Corte de la descarga.** El geoportal puede corregir sus datos. `make extraer` vuelve a bajar lo que no
   está en `data/crudo/`; para rehacer todo, borrar esa carpeta.
 
@@ -201,8 +308,10 @@ iguales a los versionados.
 | `src/censo/ficha.py` | Lector de la ficha por etiqueta (111 variables) |
 | `src/censo/geometria.py` | Centroide y área de polígonos GeoJSON, sin dependencias geoespaciales |
 | `src/censo/validacion.py` | Cobertura, conciliación con el total oficial y coherencia interna |
-| `src/censo/indicadores.py` | Indicadores por hexágono y NSE |
+| `src/censo/indicadores.py` | Indicadores por hexágono, NSE y la tabla por quintil (una sola función para el README y la web) |
 | `src/censo/linea_base.py` | Reglas de reparto y sus errores contra el censo |
+| `src/censo/espacial.py` | Vecinos H3, I de Moran global y local (LISA) con permutaciones, en numpy |
+| `src/censo/ruido.py` | Intervalo de Wilson por hexágono y la marca de indicador ruidoso |
 | `src/censo/figuras.py`, `reporte.py`, `salidas.py`, `web.py` | Figuras, bloques del README, tablas y JSON para la página |
 | `docs/metodo.md` | El método completo |
 | `tests/` | Pruebas, incluida una con un geoportal falso que verifica que nunca se resta lo publicado |

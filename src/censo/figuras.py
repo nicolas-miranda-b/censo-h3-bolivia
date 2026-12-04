@@ -21,6 +21,7 @@ from matplotlib.ticker import FuncFormatter
 from numpy.typing import NDArray
 
 from censo import config
+from censo.espacial import NO_SIGNIFICATIVO
 from censo.formato import decimal, miles, pct
 from censo.linea_base import REGLAS, regla, repartir
 from censo.pipeline import RESOLUCIONES_LINEA_BASE, Resultado
@@ -36,7 +37,13 @@ AVISO = (
     "Fuente: INE, Censo de Población y Vivienda 2024 (fichas resumen del geoportal), agregadas por hexágono H3 "
     "de resolución 8. Elaboración propia, no oficial."
 )
-FIGURAS = ("poblacion.png", "nse.png", "linea_base.png", "error_regla.png")
+FIGURAS = ("poblacion.png", "nse.png", "linea_base.png", "error_regla.png", "lisa.png")
+# Clústeres LISA: los dos polos del divergente (rojo = la regla pone gente de más, azul = de menos),
+# los atípicos con el paso más claro de cada polo y lo no significativo en gris neutro.
+COLOR_CLUSTER = {"AA": "#c42f30", "AB": "#ee7f80", "BB": "#1757ac", "BA": "#84b9f3", "ns": "#d4d4d4"}
+FUERA = "#f3f3f3"
+# El mapa LISA necesita más cuadro que los otros: los clústeres de la periferia llegan lejos.
+LISA_SEMILADO_KM = 30.0
 
 plt.rcParams.update(
     {
@@ -75,16 +82,22 @@ def _hexagonos(eje: Axes, celdas: list[str], colores: list[str] | NDArray[np.flo
     )
 
 
-def _encuadre(eje: Axes, res: Resultado) -> None:
+def _encuadre(
+    eje: Axes,
+    res: Resultado,
+    semilado_km: float = config.MAPA_SEMILADO_KM,
+    km: float = 5.0,
+    escala_derecha: bool = False,
+) -> None:
     lat0, lon0 = config.CENTRO
-    dlat = config.MAPA_SEMILADO_KM / 110.574
-    dlon = config.MAPA_SEMILADO_KM / (111.320 * math.cos(math.radians(lat0)))
+    dlat = semilado_km / 110.574
+    dlon = semilado_km / (111.320 * math.cos(math.radians(lat0)))
     x0, x1, y0, y1 = lon0 - dlon, lon0 + dlon, lat0 - dlat, lat0 + dlat
     eje.set_xlim(x0, x1)
     eje.set_ylim(y0, y1)
-    km = 5.0
     grados = km / (111.32 * math.cos(math.radians(config.CENTRO[0])))
-    x, y = x0 + 0.03 * (x1 - x0), y0 + 0.03 * (y1 - y0)
+    x = x1 - 0.03 * (x1 - x0) - grados if escala_derecha else x0 + 0.03 * (x1 - x0)
+    y = y0 + 0.03 * (y1 - y0)
     eje.plot([x, x + grados], [y, y], color=TINTA, linewidth=2, solid_capstyle="butt", zorder=5)
     eje.text(x + grados / 2, y + 0.012 * (y1 - y0), f"{decimal(km, 0)} km", ha="center", fontsize=8, color=TINTA)
     eje.plot(config.CENTRO[1], config.CENTRO[0], marker="o", markersize=4, color=TINTA, zorder=6)
@@ -287,6 +300,71 @@ def figura_error(res: Resultado, ruta: Path) -> None:
     plt.close(figura)
 
 
+def figura_lisa(res: Resultado, ruta: Path) -> None:
+    c = res.censo
+    mejor = regla(res.mejor_regla().clave)
+    a = res.espacial[mejor.clave]
+    cl = np.array(a.local.cluster)
+    dist = c.dist_centro_km[a.indices]
+    n_aa, n_bb = int((cl == "AA").sum()), int((cl == "BB").sum())
+    d_aa, d_bb = float(np.median(dist[cl == "AA"])), float(np.median(dist[cl == "BB"]))
+    if not a.moran.significativo:
+        titulo = "El error de la regla no se agrupa:\nno hay zonas donde falle más que al azar"
+    elif d_bb < d_aa:
+        titulo = "La regla falla en manchas: le falta gente\ncerca del centro y le sobra en la periferia"
+    else:
+        titulo = "La regla falla en manchas: le sobra gente\ncerca del centro y le falta en la periferia"
+    lat0, lon0 = config.CENTRO
+    dy = (c.lat[a.indices] - lat0) * 110.574
+    dx = (c.lon[a.indices] - lon0) * 111.320 * math.cos(math.radians(lat0))
+    fuera_cuadro = int(((np.maximum(np.abs(dx), np.abs(dy)) > LISA_SEMILADO_KM) & (cl != NO_SIGNIFICATIVO)).sum())
+    subtitulo = (
+        f"Error de la regla «{mejor.nombre.lower()}» por hexágono. I de Moran = {decimal(a.moran.i, 2)} "
+        f"(sin patrón ≈ 0; p = {decimal(a.moran.p, 3)}).\n"
+        f"Le falta gente en {n_bb} hexágonos rodeados de lo mismo, a {decimal(d_bb, 1)} km de la plaza (mediana);\n"
+        f"le sobra en {n_aa}, a {decimal(d_aa, 1)} km. LISA con {miles(a.local.permutaciones)} permutaciones, al 5 %."
+        + (f" {fuera_cuadro} significativos quedan fuera del cuadro." if fuera_cuadro else "")
+    )
+    figura = plt.figure(figsize=(7.2, 8.6), dpi=150)
+    eje = figura.add_axes((0.02, 0.07, 0.96, 0.69))
+    eje.set_axis_off()
+    eje.set_aspect(1 / math.cos(math.radians(config.CENTRO[0])))
+    figura.text(0.03, 0.975, titulo, fontsize=13, color=TINTA, weight="bold", va="top", linespacing=1.25)
+    figura.text(0.03, 0.905, subtitulo, fontsize=8.5, color=TINTA_2, va="top", linespacing=1.4)
+    figura.text(0.03, 0.025, AVISO, fontsize=7, color=TINTA_2, wrap=True)
+    celdas = list(c.celdas)
+    dentro = np.zeros(len(c), dtype=bool)
+    dentro[a.indices] = True
+    otros = np.nonzero(~dentro)[0]
+    _hexagonos(eje, [celdas[i] for i in otros], [FUERA] * len(otros))
+    orden = ["ns", "BA", "AB", "BB", "AA"]  # lo significativo encima
+    for k in orden:
+        idx = a.indices[cl == k]
+        _hexagonos(eje, [celdas[i] for i in idx], [COLOR_CLUSTER[k]] * len(idx))
+    _encuadre(eje, res, LISA_SEMILADO_KM, km=10.0, escala_derecha=True)
+    cuenta = a.local.contar()
+    figura.legend(
+        handles=[
+            Patch(facecolor=COLOR_CLUSTER["AA"], label=f"Sobra gente, en vecinos también ({cuenta['AA']})"),
+            Patch(facecolor=COLOR_CLUSTER["BB"], label=f"Falta gente, en vecinos también ({cuenta['BB']})"),
+            Patch(facecolor=COLOR_CLUSTER["AB"], label=f"Sobra, entre vecinos donde falta ({cuenta['AB']})"),
+            Patch(facecolor=COLOR_CLUSTER["BA"], label=f"Falta, entre vecinos donde sobra ({cuenta['BA']})"),
+            Patch(facecolor=COLOR_CLUSTER["ns"], label=f"No significativo ({cuenta['ns']})"),
+            Patch(facecolor=FUERA, edgecolor=EJE, label="Fuera del análisis (sin ficha propia o sin vecinos)"),
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.025, 0.835),
+        ncol=2,
+        frameon=False,
+        fontsize=8,
+        labelcolor=TINTA,
+        handletextpad=0.4,
+        columnspacing=1.4,
+    )
+    figura.savefig(ruta)
+    plt.close(figura)
+
+
 def escribir_figuras(res: Resultado, destino: Path = config.FIGURAS) -> list[Path]:
     destino.mkdir(parents=True, exist_ok=True)
     rutas = [destino / n for n in FIGURAS]
@@ -294,4 +372,5 @@ def escribir_figuras(res: Resultado, destino: Path = config.FIGURAS) -> list[Pat
     figura_nse(res, rutas[1])
     figura_linea_base(res, rutas[2])
     figura_error(res, rutas[3])
+    figura_lisa(res, rutas[4])
     return rutas

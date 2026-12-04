@@ -13,11 +13,14 @@ import numpy as np
 from censo import config
 from censo.formato import decimal, miles, pct
 from censo.geo import zona
-from censo.indicadores import COMPONENTES_NSE, INDICADORES
+from censo.indicadores import COMPONENTES_NSE, DENOMINADORES, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
 from censo.linea_base import N_MAS_POBLADOS, REGLAS, regla, repartir
 from censo.pipeline import RESOLUCIONES_LINEA_BASE, Resultado
+from censo.ruido import INDICADORES_WEB
+from censo.salidas import resumen_autocorrelacion, resumen_ruido
 
-BLOQUES = ("", "ingles", "datos", "validacion", "linea-base", "nse")
+BLOQUES = ("titular", "", "ingles", "datos", "validacion", "linea-base", "autocorrelacion", "nse", "ruido")
+NOMBRE_WEB = {"sup": "Educación superior", "seg": "Caja o seguro privado", "int": "Internet", "auto": "Se automedica"}
 NOMBRE_COMPONENTE = {
     "superior": "educación superior",
     "seguro": "caja de salud o seguro privado",
@@ -26,6 +29,9 @@ NOMBRE_COMPONENTE = {
     "alcantarillado": "alcantarillado",
 }
 LADO = {8: "~0,7 km²", 7: "~5 km²", 6: "~36 km²"}
+# Por debajo de este cambio (en puntos) la tabla por quintil «no depende» de los hexágonos ruidosos:
+# menos que el salto más chico entre quintiles que el README comenta.
+UMBRAL_SENSIBILIDAD_PP = 2.0
 
 
 def marcas(nombre: str) -> tuple[str, str]:
@@ -44,6 +50,143 @@ def _estimada(res: Resultado, clave: str) -> tuple[np.ndarray, np.ndarray, np.nd
     real = c.poblacion[propia]
     est = repartir(float(real.sum()), regla(clave).peso(c)[propia])
     return idx, real, est
+
+
+def _signo(texto: str) -> str:
+    return texto.replace("-", "−")
+
+
+def _mal_ubicadas(res: Resultado, clave: str) -> float:
+    """Personas que habría que mover de hexágono con la regla `clave` (a resolución 8)."""
+    return res.error(clave).mal_ubicada * float(res.censo.poblacion[res.censo.mascara("hexagono")].sum())
+
+
+def bloque_titular(res: Resultado) -> str:
+    cob = res.cobertura
+    mejor, peor = res.mejor_regla(), res.peor_regla()
+    ac, ru = resumen_autocorrelacion(res), resumen_ruido(res)
+    aa, bb = ac["clusteres"]["AA"], ac["clusteres"]["BB"]
+    peor_i = next(r for r in ac["por_regla"] if r["clave"] == peor.clave)
+    sens = ru["sensibilidad_quintiles"]
+    filas = [
+        "| Qué se midió | Resultado | Contra qué |",
+        "|---|---|---|",
+        f"| Personas y hexágonos | **{miles(cob.total_oficial)}** personas en **{miles(len(res.censo))}** hexágonos H3 "
+        f"de resolución {config.RESOLUCION} ({len(res.totales.nombre)} municipios, {miles(cob.manzanos)} manzanos) "
+        "| Total oficial del geoportal |",
+        f"| Cobertura | **{pct(cob.suma_tabla / cob.total_oficial, 2)}** del total oficial; "
+        f"{miles(cob.poblacion['sin_dato'])} personas en {miles(cob.hexagonos['sin_dato'])} hexágonos que el INE "
+        "no publica | Sin reconstruir nada que el INE reserva |",
+        f"| Gente en el hexágono equivocado, mejor regla («{regla(mejor.clave).nombre.lower()}») | "
+        f"**{pct(mejor.mal_ubicada, 0)}** (unas {miles(round(_mal_ubicadas(res, mejor.clave), -3))} personas) | "
+        f"Peor regla («{regla(peor.clave).nombre.lower()}»): {pct(peor.mal_ubicada, 0)} |",
+        f"| I de Moran del error de la mejor regla | **{decimal(ac['moran_i'], 2)}** (p = {decimal(ac['p'], 3)}, "
+        f"{miles(ac['permutaciones'])} permutaciones) | Sin patrón: {_signo(decimal(ac['esperado'], 4))}; "
+        f"peor regla: {decimal(peor_i['moran_i'], 2)} |",
+        f"| Dónde se concentra | Le **falta** gente en **{bb['hexagonos']}** hexágonos agrupados a "
+        f"{decimal(bb['distancia_mediana_km'], 1)} km de la plaza (mediana): {miles(bb['personas_censo'])} personas, "
+        f"la regla pone {miles(bb['personas_regla'])}. Le **sobra** en **{aa['hexagonos']}** a "
+        f"{decimal(aa['distancia_mediana_km'], 1)} km | Con los mismos errores al azar: "
+        f"{decimal(ac['clusteres_azar']['BB'], 0)} y {decimal(ac['clusteres_azar']['AA'], 0)} hexágonos |",
+        f"| Gente en hexágonos con indicadores ruidosos | **{miles(ru['personas_ruidosos'])}** personas "
+        f"({pct(ru['personas_ruidosos'] / ru['personas'], 1)}) en **{miles(ru['hexagonos_ruidosos'])}** de "
+        f"{miles(ru['hexagonos'])} hexágonos con dato | Ruidoso = intervalo de Wilson al 95 % de más de "
+        f"{decimal(ru['umbral_pp'], 0)} puntos; sin ellos la tabla por quintil se mueve "
+        f"{decimal(sens['max_cambio_pp'], 1)} puntos como mucho |",
+    ]
+    return "\n".join(filas)
+
+
+def bloque_autocorrelacion(res: Resultado) -> str:
+    ac = resumen_autocorrelacion(res)
+    mejor = ac["regla"]
+    filas = [
+        "| Regla | Mal ubicada (res 8) | I de Moran del error | z | Le sobra, agrupado (alto-alto) | "
+        "Le falta, agrupado (bajo-bajo) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in ac["por_regla"]:
+        nombre = regla(r["clave"]).nombre
+        nombre = f"**{nombre}**" if r["clave"] == mejor else nombre
+        filas.append(
+            f"| {nombre} | {pct(res.error(r['clave']).mal_ubicada, 0)} | {decimal(r['moran_i'], 2)} | "
+            f"{decimal(r['z'], 1)} | {r['aa']} | {r['bb']} |"
+        )
+    azar = ac["clusteres_azar"]
+    filas += [
+        f"| Sin patrón (los errores de la mejor regla, barajados) | | {_signo(decimal(ac['esperado'], 4))} | 0 | "
+        f"{decimal(azar['AA'], 0)} | {decimal(azar['BB'], 0)} |",
+        "",
+        f"En los {miles(ac['hexagonos'])} hexágonos con ficha propia que tienen al menos un vecino ({ac['islas']} "
+        f"islas quedan fuera). Todas las reglas dan p = {decimal(max(r['p'] for r in ac['por_regla']), 3)}, el "
+        f"mínimo posible con {miles(ac['permutaciones'])} permutaciones: ninguna permutación se acerca al I "
+        "observado. La última fila es la línea base de los clústeres: con una prueba por hexágono al 5 %, el "
+        "azar solo ya marca algunos (promedio de 20 barajadas).",
+        "",
+        "| Distancia a la plaza | Hexágonos | Le falta gente, agrupado | Le sobra, agrupado | Atípicos | "
+        "No significativos |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for b in ac["bandas"]:
+        tramo = (
+            f"{decimal(b['desde_km'], 0)} a {decimal(b['hasta_km'], 0)} km"
+            if b["hasta_km"] is not None
+            else f"{decimal(b['desde_km'], 0)} km o más"
+        )
+        filas.append(f"| {tramo} | {b['hexagonos']} | {b['BB']} | {b['AA']} | {b['AB'] + b['BA']} | {b['ns']} |")
+    aa, bb = ac["clusteres"]["AA"], ac["clusteres"]["BB"]
+    rel = ac["relativo"]
+    filas += [
+        "",
+        f"Los {bb['hexagonos'] + aa['hexagonos']} hexágonos de los dos clústeres juntan el "
+        f"{pct(ac['error_absoluto_en_aa_bb'], 0)} del error absoluto de la regla. En el bajo-bajo viven "
+        f"{miles(bb['personas_censo'])} personas y la regla pone {miles(bb['personas_regla'])}; en el alto-alto "
+        f"viven {miles(aa['personas_censo'])} y pone {miles(aa['personas_regla'])}. "
+        f"Con el error relativo ({rel['error']}) en vez del error en personas, el I es {decimal(rel['moran_i'], 2)} "
+        f"(p = {decimal(rel['p'], 3)}): la conclusión no depende de la medida.",
+    ]
+    return "\n".join(filas)
+
+
+def bloque_ruido(res: Resultado) -> str:
+    ru = resumen_ruido(res)
+    sens = ru["sensibilidad_quintiles"]
+    filas = [
+        "| Indicador | Denominador | Ancho mediano del intervalo | 1 de cada 10 hexágonos, más de | "
+        f"Hexágonos con más de {decimal(ru['umbral_pp'], 0)} puntos |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for corto, nombre in INDICADORES_WEB.items():
+        d = ru["por_indicador"][corto]
+        filas.append(
+            f"| {NOMBRE_WEB[corto]} | {DENOMINADORES[INDICADORES[nombre][1]].split(',')[0]} | "
+            f"{decimal(d['ancho_mediano_pp'], 1)} puntos | {decimal(d['ancho_p90_pp'], 1)} puntos | "
+            f"{miles(d['ruidosos'])} |"
+        )
+    filas += [
+        "",
+        f"**{miles(ru['hexagonos_ruidosos'])} de los {miles(ru['hexagonos'])} hexágonos con dato tienen al menos uno "
+        f"de los cuatro porcentajes ruidosos, pero ahí vive poca gente: {miles(ru['personas_ruidosos'])} personas, "
+        f"el {pct(ru['personas_ruidosos'] / ru['personas'], 1)}.** Incluye a los {ru['grupo_r7_ruidosos']} de "
+        f"{ru['grupo_r7']} hexágonos estimados a partir de un grupo: su intervalo es el del grupo entero (la ficha "
+        "que el INE publica), no el de cada hexágono.",
+        "",
+        f"**Umbral: {decimal(ru['umbral_pp'], 0)} puntos.** El salto más grande entre dos quintiles de NSE vecinos "
+        f"en estos cuatro indicadores es de {decimal(ru['salto_max_quintiles_pp'], 1)} puntos: un intervalo más "
+        "ancho que eso no deja saber ni en qué quintil está el hexágono.",
+        "",
+        f"**Sensibilidad.** Sacando los hexágonos ruidosos de las sumas (sin cambiar el quintil de nadie), la tabla "
+        f"por quintil se mueve como mucho {decimal(sens['max_cambio_pp'], 2)} puntos "
+        f"({INDICADORES_QUINTIL[sens['indicador']].lower()}, NSE {sens['quintil']}); "
+        f"{sens['celdas_que_cambian_al_entero']} de sus {sens['celdas']} celdas cambian al redondear al entero. "
+        + (
+            "La tabla no depende de ellos: pesan poco en sumas de "
+            f"{miles(round(min(f.personas for f in tabla_quintiles(res.censo, res.nse.quintil)), -4))} personas o más."
+            if sens["max_cambio_pp"] < UMBRAL_SENSIBILIDAD_PP
+            else "Los hexágonos ruidosos mueven la tabla: leerla con cuidado en ese quintil."
+        ),
+    ]
+    return "\n".join(filas)
 
 
 def bloque_principal(res: Resultado) -> str:
@@ -93,7 +236,10 @@ def bloque_principal(res: Resultado) -> str:
 
 
 def bloque_ingles(res: Resultado) -> str:
-    cob, mejor, centro = res.cobertura, res.mejor_regla(), res.error("centro")
+    cob, mejor, centro, peor = res.cobertura, res.mejor_regla(), res.error("centro"), res.peor_regla()
+    ac, ru = resumen_autocorrelacion(res), resumen_ruido(res)
+    aa, bb = ac["clusteres"]["AA"], ac["clusteres"]["BB"]
+    sens = ru["sensibilidad_quintiles"]
     nombres_en = {
         "uniforme": "an equal share per inhabited hexagon",
         "centro": "a density that decays with distance to the centre",
@@ -109,7 +255,19 @@ def bloque_ingles(res: Resultado) -> str:
         f"(allocating by {nombres_en[mejor.clave]}) puts {pct(mejor.mal_ubicada, 0)} of people in the wrong "
         f"hexagon and finds {mejor.acierto_top} of the {N_MAS_POBLADOS} most populated ones; the distance-decay "
         f"rule behind geomodelo-retail's simulated city misplaces {pct(centro.mal_ubicada, 0)} and finds "
-        f"{centro.acierto_top}. A five-indicator socioeconomic index (Cronbach's alpha "
+        f"{centro.acierto_top}; the worst rule ({nombres_en[peor.clave]}) misplaces {pct(peor.mal_ubicada, 0)}. "
+        f"**The error is spatially clustered, not noise**: Moran's I of the best rule's error is "
+        f"{ac['moran_i']:.2f} (p = {ac['p']:.3f}, {ac['permutaciones']} permutations; {ac['esperado']:.4f} expected "
+        f"with no pattern). It misses people in {bb['hexagonos']} clustered hexagons around the centre (median "
+        f"{bb['distancia_mediana_km']:.1f} km from the main square; {bb['personas_censo']:,} residents, the rule puts "
+        f"{bb['personas_regla']:,}) and over-allocates in {aa['hexagonos']} on the fringe (median "
+        f"{aa['distancia_mediana_km']:.1f} km); shuffling the same errors yields "
+        f"{ac['clusteres_azar']['BB']:.0f} and {ac['clusteres_azar']['AA']:.0f}. "
+        f"Small denominators make some percentages noisy: {ru['personas_ruidosos']:,} people "
+        f"({ru['personas_ruidosos'] / ru['personas'] * 100:.1f} %) live in the {ru['hexagonos_ruidosos']:,} "
+        f"hexagons where at least one 95 % Wilson interval is wider than {ru['umbral_pp']:.0f} points, and "
+        f"dropping them moves the socioeconomic quintile table by at most {sens['max_cambio_pp']:.1f} points. "
+        f"A five-indicator socioeconomic index (Cronbach's alpha "
         f"{decimal(res.nse.alfa_cronbach, 2).replace(',', '.')}) is cut into population quintiles."
     )
 
@@ -190,7 +348,6 @@ def bloque_linea_base(res: Resultado) -> str:
 
 def bloque_nse(res: Resultado) -> str:
     nse = res.nse
-    c = res.censo
     lineas = [
         f"Componentes: {', '.join(NOMBRE_COMPONENTE[k] for k in COMPONENTES_NSE)}. Alfa de Cronbach "
         f"{decimal(nse.alfa_cronbach, 2)}; la menor correlación entre dos componentes es "
@@ -198,36 +355,31 @@ def bloque_nse(res: Resultado) -> str:
         f"no cambia (correlación de rangos con el índice completo de {decimal(min(nse.estabilidad.values()), 2)}"
         " o más).",
         "",
-        "| NSE | Personas | Educación superior | Caja o seguro privado | Internet | Gas por cañería | "
-        "Alcantarillado | Se automedica o va a la farmacia sin receta |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| NSE | Hexágonos | Personas | " + " | ".join(INDICADORES_QUINTIL.values()) + " |",
+        "|---|---:|---:|" + "---:|" * len(INDICADORES_QUINTIL),
     ]
-    pob = c.poblacion
-    for q in range(1, 6):
-        m = nse.quintil == q
-        w = pob[m]
-
-        def prom(k: str, m: np.ndarray = m, w: np.ndarray = w) -> str:
-            nums, den, _ = INDICADORES[k]
-            num = np.nansum([c.var(n)[m] for n in nums])
-            return pct(float(num / np.nansum(c.var(den)[m])), 0)
-
-        lineas.append(
-            f"| {q} | {miles(float(w.sum()))} | {prom('superior')} | {prom('seguro')} | {prom('internet')} | "
-            f"{prom('gas_red')} | {prom('alcantarillado')} | {prom('automedica')} |"
-        )
-    lineas += ["", "Cada celda es el cociente de las sumas del quintil (no el promedio de los hexágonos)."]
+    for f in tabla_quintiles(res.censo, nse.quintil):
+        celdas = " | ".join(pct(f.fraccion(k), 0) for k in INDICADORES_QUINTIL)
+        lineas.append(f"| {f.quintil} | {miles(f.hexagonos)} | {miles(f.personas)} | {celdas} |")
+    lineas += [
+        "",
+        "Cada celda es el cociente de las sumas del quintil (no el promedio de los hexágonos). La misma tabla, con "
+        "numerador y denominador, está en `outputs/web/censo.json` (clave `quintiles`).",
+    ]
     return "\n".join(lineas)
 
 
 def bloques(res: Resultado) -> dict[str, str]:
     return {
+        "titular": bloque_titular(res),
         "": bloque_principal(res),
         "ingles": bloque_ingles(res),
         "datos": bloque_datos(res),
         "validacion": bloque_validacion(res),
         "linea-base": bloque_linea_base(res),
+        "autocorrelacion": bloque_autocorrelacion(res),
         "nse": bloque_nse(res),
+        "ruido": bloque_ruido(res),
     }
 
 
@@ -244,7 +396,7 @@ def actualizar_readme(ruta: Path, res: Resultado) -> bool:
         encontrado = encontrado or nombre == ""
         nuevo = nuevo[: a + len(ini)] + "\n" + contenido + "\n" + nuevo[b:]
     if nuevo != texto:
-        ruta.write_text(nuevo, encoding="utf-8")
+        ruta.write_text(nuevo, encoding="utf-8", newline="\n")
     return encontrado
 
 
@@ -253,6 +405,8 @@ def escribir_reporte(res: Resultado, destino: Path = config.SALIDAS) -> Path:
     texto = "\n\n".join(
         [
             "# Censo 2024 por hexágono: reporte",
+            "## En cifras",
+            b["titular"],
             "## Respuesta",
             b[""],
             "## Datos",
@@ -261,11 +415,15 @@ def escribir_reporte(res: Resultado, destino: Path = config.SALIDAS) -> Path:
             b["validacion"],
             "## Línea base",
             b["linea-base"],
+            "## Dónde falla la regla: autocorrelación espacial del error",
+            b["autocorrelacion"],
             "## Nivel socioeconómico",
             b["nse"],
+            "## Indicadores ruidosos",
+            b["ruido"],
         ]
     )
     destino.mkdir(parents=True, exist_ok=True)
     ruta = destino / "reporte.md"
-    ruta.write_text(texto + "\n", encoding="utf-8")
+    ruta.write_text(texto + "\n", encoding="utf-8", newline="\n")
     return ruta

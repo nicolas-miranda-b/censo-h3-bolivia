@@ -51,6 +51,27 @@ INDICADORES: dict[str, tuple[tuple[str, ...], str, str]] = {
 }
 COMPONENTES_NSE = ("superior", "seguro", "internet", "gas_red", "alcantarillado")
 QUINTILES = 5
+# Qué cuenta cada denominador (para quien lee la tabla por quintil sin la ficha a mano).
+DENOMINADORES: dict[str, str] = {
+    "edad__total": "personas",
+    "instruccion__total": "personas de 19 años o más",
+    "seguro__total": "personas, sin quienes residen habitualmente en el exterior (nota 1 de la ficha)",
+    "tic__total": "hogares",
+    "cocina__total": "hogares",
+    "desague__total": "hogares",
+    "tenencia__total": "hogares",
+    "vivienda__viviendas_particulares": "viviendas particulares",
+    "acude__total": "personas",
+}
+# La tabla por quintil de NSE del README y de la web: columnas en orden, con su encabezado.
+INDICADORES_QUINTIL: dict[str, str] = {
+    "superior": "Educación superior",
+    "seguro": "Caja o seguro privado",
+    "internet": "Internet",
+    "gas_red": "Gas por cañería",
+    "alcantarillado": "Alcantarillado",
+    "automedica": "Se automedica o va a la farmacia sin receta",
+}
 
 
 @dataclass(frozen=True)
@@ -61,6 +82,20 @@ class NSE:
     alfa_cronbach: float
     correlacion_min: float  # la menor correlación entre dos componentes
     estabilidad: dict[str, float]  # componente → correlación de rangos del índice sin él contra el completo
+
+
+@dataclass(frozen=True)
+class FilaQuintil:
+    """Un quintil de NSE: cada indicador es el cociente de las sumas (Σ numerador / Σ denominador)."""
+
+    quintil: int
+    hexagonos: int
+    personas: float
+    num: dict[str, float]
+    den: dict[str, float]
+
+    def fraccion(self, clave: str) -> float:
+        return self.num[clave] / self.den[clave]
 
 
 def indicador(c: Censo, nombre: str) -> NDArray[np.float64]:
@@ -138,3 +173,25 @@ def calcular_nse(c: Censo, componentes: tuple[str, ...] = COMPONENTES_NSE) -> NS
     return NSE(
         indice=indice, quintil=q, cortes=cortes, alfa_cronbach=alfa, correlacion_min=corr_min, estabilidad=estabilidad
     )
+
+
+def tabla_quintiles(
+    c: Censo, quintil: NDArray[np.float64], excluir: NDArray[np.bool_] | None = None
+) -> list[FilaQuintil]:
+    """La tabla por quintil de NSE: la única que se publica (README y `censo.json` salen de acá).
+
+    `excluir` saca hexágonos de las sumas sin cambiar su quintil (para la sensibilidad a los ruidosos).
+    """
+    quedan = np.ones(len(c), dtype=bool) if excluir is None else ~excluir
+    filas = []
+    for q in range(1, QUINTILES + 1):
+        m = (quintil == q) & quedan
+        num, den = {}, {}
+        for k in INDICADORES_QUINTIL:
+            nums, den_var, _ = INDICADORES[k]
+            num[k] = float(np.nansum([c.var(n)[m] for n in nums]))
+            den[k] = float(np.nansum(c.var(den_var)[m]))
+        filas.append(
+            FilaQuintil(quintil=q, hexagonos=int(m.sum()), personas=float(np.nansum(c.poblacion[m])), num=num, den=den)
+        )
+    return filas
