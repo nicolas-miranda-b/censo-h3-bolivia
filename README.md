@@ -134,9 +134,21 @@ Comparación en los 1.583 hexágonos con ficha propia (368 a resolución 7, 99 a
 
 ![Población mal ubicada por regla y resolución](docs/img/linea_base.png)
 
-Las reglas se equivocan siempre del mismo lado: ponen gente de más en la periferia (loteos nuevos con muchos
-manzanos y pocas casas) y de menos en los barrios consolidados y densos. Sumar hexágonos ayuda, pero no
-alcanza: ver las dos últimas columnas de la tabla.
+De qué lado se equivoca cada regla depende de si usa la distancia al centro:
+
+<!-- cifras-sesgo:inicio -->
+| Personas de más (+) o de menos (−), por distancia a la plaza | 0 a 3 km | 3 a 6 km | 6 a 10 km | 10 a 15 km | 15 km o más |
+|---|---:|---:|---:|---:|---:|
+| Igual en cada hexágono habitado | −74.580 | −147.199 | −255.943 | +105.524 | +372.199 |
+| Densidad que cae con la distancia al centro | +108.538 | +112.077 | −171.879 | −44.679 | −4.057 |
+| **Por cantidad de manzanos** | −25.167 | −98.844 | −135.836 | +93.573 | +166.274 |
+| Por área de los manzanos | −64.216 | −113.993 | −211.266 | +109.944 | +279.531 |
+| Área de los manzanos × distancia al centro | +119.707 | +132.416 | −160.808 | −57.413 | −33.902 |
+
+Las reglas no se equivocan todas del mismo lado. «Igual en cada hexágono habitado», «Por cantidad de manzanos» y «Por área de los manzanos» ponen gente de menos cerca del centro y de más lejos (el signo cambia a 10 km de la plaza). «Densidad que cae con la distancia al centro» y «Área de los manzanos × distancia al centro» ponen gente de más cerca del centro y de menos lejos (el signo cambia a 6 km de la plaza).
+<!-- cifras-sesgo:fin -->
+
+Sumar hexágonos ayuda, pero no alcanza: ver las columnas de resolución 7 y 6 de la primera tabla.
 
 ![Dónde se equivoca la mejor regla](docs/img/error_regla.png)
 
@@ -256,7 +268,7 @@ porcentajes van en puntos (0 a 100) y `null` es «sin dato».
 |---|---|---|
 | `version`, `aviso`, `centro`, `resolucion`, `regla_mapa` | `number`, `string`, `[lat, lon]`, `number`, `string` | Como antes |
 | `reglas` | `{clave, nombre, descripcion}[]` | Las cinco reglas de reparto |
-| `resumen` | objeto | Lo mismo que `outputs/resumen.json`: cobertura, coherencia, NSE, línea base (con `mal_ubicada_un_total`, la referencia de un solo total) y, **nuevo**, `autocorrelacion` y `ruido` (abajo) |
+| `resumen` | objeto | Lo mismo que `outputs/resumen.json`: cobertura, coherencia, NSE, línea base (con `mal_ubicada_un_total`, la referencia de un solo total, y `sesgo_por_banda`, las personas de más o de menos por distancia) y, **nuevo**, `autocorrelacion` y `ruido` (abajo) |
 | `hexagonos[]` | objeto | Un hexágono por fila: `h3`, `f` (`"h"` ficha propia, `"g"` grupo, `"s"` sin dato), `pob`, `dens`, `nse` (1 a 5), `sup`, `seg`, `int`, `auto` (%), `est` (población según la regla del mapa) |
 | `hexagonos[].ic` | `number[8] \| null` | **Nuevo.** Intervalo de Wilson al 95 %, en % entero: `[sup_bajo, sup_alto, seg_bajo, seg_alto, int_bajo, int_alto, auto_bajo, auto_alto]`. `null` en `sin_dato`; en `"g"` es el del grupo |
 | `hexagonos[].r` | `0 \| 1 \| null` | **Nuevo.** 1 si alguno de los cuatro intervalos mide más que `resumen.ruido.umbral_pp` (decidido sin redondear) |

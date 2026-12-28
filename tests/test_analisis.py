@@ -5,7 +5,18 @@ import pytest
 
 from censo.datos import Censo, Totales
 from censo.indicadores import calcular_nse, cuantiles_ponderados, indicador, spearman
-from censo.linea_base import REGLAS, acierto_top, agregar, estimar, evaluar, mal_ubicada, repartir
+from censo.linea_base import (
+    REGLAS,
+    acierto_top,
+    agregar,
+    estimar,
+    evaluar,
+    lado,
+    mal_ubicada,
+    repartir,
+    sesgo_por_banda,
+)
+from censo.reporte import frase_sesgo
 from censo.validacion import cobertura, coherencia
 
 
@@ -89,6 +100,28 @@ def test_hexagono_de_borde_recibe_de_sus_dos_municipios(censo: Censo) -> None:
     total = dos.poblacion[m].sum()
     con_a = 3 * (int(m.sum()) - 1) + 1
     assert est[0] == pytest.approx(total * (0.3 + 0.7 / con_a))  # la fila 0 no tiene dato: la 1 es la primera
+
+
+def test_sesgo_por_banda_suma_cero_y_respeta_los_bordes() -> None:
+    est, real = np.array([5.0, 10.0, 25.0]), np.array([10.0, 10.0, 20.0])
+    assert sesgo_por_banda(est, real, np.array([0.0, 3.0, 20.0]), (0.0, 3.0, 15.0)) == (-5.0, 0.0, 5.0)
+
+
+def test_lado_sale_de_los_signos() -> None:
+    assert lado((-5.0, -1.0, 6.0)) == "falta cerca"
+    assert lado((5.0, 1.0, -6.0)) == "sobra cerca"
+    assert lado((5.0, -6.0, 1.0)) == "mixto"
+
+
+def test_la_frase_del_sesgo_cambia_con_las_cuentas() -> None:
+    falta, sobra = (-3.0, -2.0, -1.0, 2.0, 4.0), (3.0, 2.0, -1.0, -2.0, -2.0)
+    todas = frase_sesgo({"manzanos": falta, "area_manzanos": falta})
+    assert "todas del mismo lado" in todas
+    assert "no se equivocan" not in todas
+    mezcla = frase_sesgo({"manzanos": falta, "centro": sobra})
+    assert mezcla.startswith("Las reglas no se equivocan todas del mismo lado.")
+    assert "10 km" in mezcla
+    assert "6 km" in mezcla
 
 
 def test_indicador_sin_denominador_es_nan(censo: Censo) -> None:

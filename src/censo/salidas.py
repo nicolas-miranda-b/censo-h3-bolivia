@@ -13,7 +13,7 @@ import numpy as np
 from censo import config, espacial, ruido
 from censo.geo import zona
 from censo.indicadores import COMPONENTES_NSE, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
-from censo.linea_base import N_MAS_POBLADOS, REGLAS
+from censo.linea_base import N_MAS_POBLADOS, REGLAS, lado
 from censo.pipeline import PISO_RELATIVO, Resultado
 
 COLUMNAS_BASICAS = (
@@ -212,6 +212,17 @@ def resumen(res: Resultado) -> dict[str, Any]:
                 }
                 for e in res.errores
             ],
+            "sesgo_por_banda": {
+                "desde_km": list(espacial.BANDAS_KM),
+                "reglas": [
+                    {
+                        "clave": r.clave,
+                        "personas": [round(v) for v in res.sesgo[r.clave]],
+                        "lado": lado(res.sesgo[r.clave]),
+                    }
+                    for r in REGLAS
+                ],
+            },
         },
         "autocorrelacion": resumen_autocorrelacion(res),
         "ruido": resumen_ruido(res),

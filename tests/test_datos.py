@@ -7,6 +7,7 @@ import pytest
 
 from censo import config
 from censo.datos import cargar_censo, cargar_manzanos, cargar_totales
+from censo.linea_base import lado
 from censo.pipeline import Resultado, ejecutar
 
 
@@ -55,6 +56,19 @@ def test_repartir_por_municipio_baja_el_error_de_todas_las_reglas(res: Resultado
     assert e.mal_ubicada_un_total == pytest.approx(0.2683, abs=5e-4)
     for x in res.errores:
         assert x.mal_ubicada <= x.mal_ubicada_un_total
+
+
+def test_las_reglas_no_se_equivocan_todas_del_mismo_lado(res: Resultado) -> None:
+    """Las que no usan la distancia quedan cortas cerca del centro; las que la usan, al revés."""
+    assert {k: lado(s) for k, s in res.sesgo.items()} == {
+        "uniforme": "falta cerca",
+        "centro": "sobra cerca",
+        "manzanos": "falta cerca",
+        "area_manzanos": "falta cerca",
+        "area_centro": "sobra cerca",
+    }
+    for s in res.sesgo.values():
+        assert sum(s) == pytest.approx(0, abs=1e-3)
 
 
 def test_sin_dato_no_tiene_valores(res: Resultado) -> None:

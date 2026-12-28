@@ -13,9 +13,9 @@ from numpy.typing import NDArray
 
 from censo import config
 from censo.datos import Censo, Totales, cargar_censo, cargar_totales
-from censo.espacial import Analisis, analizar, clusteres_al_azar
+from censo.espacial import BANDAS_KM, Analisis, analizar, clusteres_al_azar
 from censo.indicadores import NSE, calcular_nse, todos
-from censo.linea_base import REGLAS, Error, estimar, evaluar
+from censo.linea_base import REGLAS, Error, estimar, evaluar, sesgo_por_banda
 from censo.ruido import Intervalos
 from censo.ruido import calcular as calcular_intervalos
 from censo.validacion import Cobertura, Coherencia, cobertura, cobertura_por_municipio, coherencia
@@ -33,6 +33,7 @@ class Resultado:
     indicadores: dict[str, NDArray[np.float64]]
     nse: NSE
     estimadas: dict[str, NDArray[np.float64]]  # regla → personas que pone en cada hexágono con ficha propia
+    sesgo: dict[str, tuple[float, ...]]  # regla → personas de más o de menos en cada banda de `BANDAS_KM`
     errores: list[Error]  # todas las reglas × resoluciones, en los hexágonos con ficha propia
     espacial: dict[str, Analisis]  # regla → I de Moran y LISA de su error a resolución 8
     espacial_relativo: Analisis  # la mejor regla con el error relativo (sensibilidad a la medida)
@@ -83,6 +84,7 @@ def ejecutar(censo_csv: Path = config.CENSO_CSV, totales_json: Path = config.TOT
         indicadores=todos(c),
         nse=calcular_nse(c),
         estimadas=estimadas,
+        sesgo={k: sesgo_por_banda(est, real, c.dist_centro_km[propia], BANDAS_KM) for k, est in estimadas.items()},
         errores=errores,
         espacial=espacial,
         espacial_relativo=analizar(celdas, err / np.maximum(real, PISO_RELATIVO), pos),

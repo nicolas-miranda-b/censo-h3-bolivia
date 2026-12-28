@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import pairwise
 
 import h3
 import numpy as np
@@ -142,6 +143,27 @@ def agregar(celdas: tuple[str, ...], valores: NDArray[np.float64], resolucion: i
     out = np.zeros(len(unicos))
     np.add.at(out, inv, valores)
     return out
+
+
+def sesgo_por_banda(
+    est: NDArray[np.float64], real: NDArray[np.float64], dist_km: NDArray[np.float64], bandas: tuple[float, ...]
+) -> tuple[float, ...]:
+    """Personas de más (+) o de menos (−) que pone la regla en cada banda de distancia al centro."""
+    banda = np.digitize(dist_km, bandas) - 1
+    return tuple(float((est - real)[banda == j].sum()) for j in range(len(bandas)))
+
+
+def lado(sesgo: tuple[float, ...]) -> str:
+    """De qué lado se equivoca una regla según la distancia: lo decide el signo de cada banda.
+
+    «falta cerca»: de menos cerca del centro y de más lejos, con un solo cambio de signo; «sobra cerca»:
+    al revés; «mixto»: cualquier otro caso.
+    """
+    signos = [s > 0 for s in sesgo]
+    cambios = sum(a != b for a, b in pairwise(signos))
+    if cambios != 1:
+        return "mixto"
+    return "sobra cerca" if signos[0] else "falta cerca"
 
 
 def evaluar(c: Censo, t: Totales, mascara: NDArray[np.bool_], resolucion: int) -> list[Error]:

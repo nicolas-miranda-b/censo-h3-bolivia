@@ -11,15 +11,16 @@ from pathlib import Path
 import numpy as np
 
 from censo import config
+from censo.espacial import BANDAS_KM
 from censo.formato import decimal, miles, pct
 from censo.geo import zona
 from censo.indicadores import COMPONENTES_NSE, DENOMINADORES, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
-from censo.linea_base import N_MAS_POBLADOS, REGLAS, regla
+from censo.linea_base import N_MAS_POBLADOS, REGLAS, lado, regla
 from censo.pipeline import RESOLUCIONES_LINEA_BASE, Resultado
 from censo.ruido import INDICADORES_WEB
 from censo.salidas import resumen_autocorrelacion, resumen_ruido
 
-BLOQUES = ("titular", "", "ingles", "datos", "validacion", "linea-base", "autocorrelacion", "nse", "ruido")
+BLOQUES = ("titular", "", "ingles", "datos", "validacion", "linea-base", "sesgo", "autocorrelacion", "nse", "ruido")
 NOMBRE_WEB = {"sup": "Educación superior", "seg": "Caja o seguro privado", "int": "Internet", "auto": "Se automedica"}
 NOMBRE_COMPONENTE = {
     "superior": "educación superior",
@@ -127,11 +128,7 @@ def bloque_autocorrelacion(res: Resultado) -> str:
         "|---|---:|---:|---:|---:|---:|",
     ]
     for b in ac["bandas"]:
-        tramo = (
-            f"{decimal(b['desde_km'], 0)} a {decimal(b['hasta_km'], 0)} km"
-            if b["hasta_km"] is not None
-            else f"{decimal(b['desde_km'], 0)} km o más"
-        )
+        tramo = _tramo(b["desde_km"], b["hasta_km"])
         filas.append(f"| {tramo} | {b['hexagonos']} | {b['BB']} | {b['AA']} | {b['AB'] + b['BA']} | {b['ns']} |")
     aa, bb = ac["clusteres"]["AA"], ac["clusteres"]["BB"]
     rel, bandas_lejos = ac["relativo"], ac["bandas"][-1]
@@ -353,6 +350,61 @@ def bloque_linea_base(res: Resultado) -> str:
     return "\n".join(filas)
 
 
+def _tramo(desde: float, hasta: float | None) -> str:
+    if hasta is None:
+        return f"{decimal(desde, 0)} km o más"
+    return f"{decimal(desde, 0)} a {decimal(hasta, 0)} km"
+
+
+def _con_signo(v: float) -> str:
+    return ("+" if round(v) > 0 else "") + _signo(miles(v))
+
+
+def _corte(sesgo: tuple[float, ...]) -> float:
+    """Distancia (borde de banda) donde el sesgo cambia de signo por primera vez."""
+    return next(BANDAS_KM[j] for j in range(1, len(sesgo)) if (sesgo[j] > 0) != (sesgo[0] > 0))
+
+
+FRASE_LADO = {
+    "falta cerca": "de menos cerca del centro y de más lejos",
+    "sobra cerca": "de más cerca del centro y de menos lejos",
+    "mixto": "de más en unas distancias y de menos en otras, sin un solo cambio",
+}
+
+
+def frase_sesgo(sesgos: dict[str, tuple[float, ...]]) -> str:
+    """De qué lado se equivoca cada regla, en palabras. Lo que dice sale del signo de cada banda."""
+    grupos: dict[str, list[str]] = {}
+    for clave, s in sesgos.items():
+        grupos.setdefault(lado(s), []).append(clave)
+    partes = []
+    for tipo, claves in grupos.items():
+        nombres = [f"«{regla(k).nombre}»" for k in claves]
+        lista = nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+        verbo = "pone gente" if len(claves) == 1 else "ponen gente"
+        texto = f"{lista} {verbo} {FRASE_LADO[tipo]}"
+        if tipo != "mixto":
+            cortes = sorted({_corte(sesgos[k]) for k in claves})
+            texto += f" (el signo cambia a {' o a '.join(decimal(x, 0) for x in cortes)} km de la plaza)"
+        partes.append(texto + ".")
+    if len(grupos) == 1 and "mixto" not in grupos:
+        return "Las reglas se equivocan todas del mismo lado. " + partes[0]
+    return "Las reglas no se equivocan todas del mismo lado. " + " ".join(partes)
+
+
+def bloque_sesgo(res: Resultado) -> str:
+    tramos = [_tramo(d, h) for d, h in zip(BANDAS_KM, (*BANDAS_KM[1:], None), strict=True)]
+    mejor = res.mejor_regla().clave
+    filas = [
+        "| Personas de más (+) o de menos (−), por distancia a la plaza | " + " | ".join(tramos) + " |",
+        "|---|" + "---:|" * len(tramos),
+    ]
+    for r in REGLAS:
+        nombre = f"**{r.nombre}**" if r.clave == mejor else r.nombre
+        filas.append(f"| {nombre} | " + " | ".join(_con_signo(v) for v in res.sesgo[r.clave]) + " |")
+    return "\n".join([*filas, "", frase_sesgo(res.sesgo)])
+
+
 def bloque_nse(res: Resultado) -> str:
     nse = res.nse
     lineas = [
@@ -384,6 +436,7 @@ def bloques(res: Resultado) -> dict[str, str]:
         "datos": bloque_datos(res),
         "validacion": bloque_validacion(res),
         "linea-base": bloque_linea_base(res),
+        "sesgo": bloque_sesgo(res),
         "autocorrelacion": bloque_autocorrelacion(res),
         "nse": bloque_nse(res),
         "ruido": bloque_ruido(res),
@@ -422,6 +475,7 @@ def escribir_reporte(res: Resultado, destino: Path = config.SALIDAS) -> Path:
             b["validacion"],
             "## Línea base",
             b["linea-base"],
+            b["sesgo"],
             "## Dónde falla la regla: autocorrelación espacial del error",
             b["autocorrelacion"],
             "## Nivel socioeconómico",

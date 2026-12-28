@@ -197,7 +197,73 @@
         "error_mediano": 0.7123,
         "mal_ubicada_un_total": 0.2111
       }
-    ]
+    ],
+    "sesgo_por_banda": {
+      "desde_km": [
+        0.0,
+        3.0,
+        6.0,
+        10.0,
+        15.0
+      ],
+      "reglas": [
+        {
+          "clave": "uniforme",
+          "personas": [
+            -74580,
+            -147199,
+            -255943,
+            105524,
+            372199
+          ],
+          "lado": "falta cerca"
+        },
+        {
+          "clave": "centro",
+          "personas": [
+            108538,
+            112077,
+            -171879,
+            -44679,
+            -4057
+          ],
+          "lado": "sobra cerca"
+        },
+        {
+          "clave": "manzanos",
+          "personas": [
+            -25167,
+            -98844,
+            -135836,
+            93573,
+            166274
+          ],
+          "lado": "falta cerca"
+        },
+        {
+          "clave": "area_manzanos",
+          "personas": [
+            -64216,
+            -113993,
+            -211266,
+            109944,
+            279531
+          ],
+          "lado": "falta cerca"
+        },
+        {
+          "clave": "area_centro",
+          "personas": [
+            119707,
+            132416,
+            -160808,
+            -57413,
+            -33902
+          ],
+          "lado": "sobra cerca"
+        }
+      ]
+    }
   },
   "autocorrelacion": {
     "regla": "manzanos",

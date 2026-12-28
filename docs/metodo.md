@@ -130,6 +130,10 @@ El error se mide con:
   están entre los 20 primeros de la regla;
 * **correlación de rangos** (Spearman) y **error mediano** por hexágono.
 
+El **lado del error** se mide con el sesgo por distancia: la suma de (estimada − censo) en cada banda de
+distancia a la plaza (0, 3, 6, 10 y 15 km). La frase del README («de menos cerca del centro y de más lejos» o
+al revés) la escribe `reporte.frase_sesgo` según el signo de cada banda, regla por regla.
+
 La **sensibilidad a la escala** repite todo sumando los hexágonos a resolución 7 (~5 km²) y 6
 (~36 km²): un distrito entero se estima mejor que un barrio.
 

@@ -61,6 +61,16 @@
 
 Comparación en los 1.583 hexágonos con ficha propia (368 a resolución 7, 99 a resolución 6). Cada municipio reparte su total oficial entre esos hexágonos (todos los totales por un mismo factor, para que sumen lo mismo que el censo ahí). La última columna es la referencia más floja: un solo total para los 6 municipios juntos.
 
+| Personas de más (+) o de menos (−), por distancia a la plaza | 0 a 3 km | 3 a 6 km | 6 a 10 km | 10 a 15 km | 15 km o más |
+|---|---:|---:|---:|---:|---:|
+| Igual en cada hexágono habitado | −74.580 | −147.199 | −255.943 | +105.524 | +372.199 |
+| Densidad que cae con la distancia al centro | +108.538 | +112.077 | −171.879 | −44.679 | −4.057 |
+| **Por cantidad de manzanos** | −25.167 | −98.844 | −135.836 | +93.573 | +166.274 |
+| Por área de los manzanos | −64.216 | −113.993 | −211.266 | +109.944 | +279.531 |
+| Área de los manzanos × distancia al centro | +119.707 | +132.416 | −160.808 | −57.413 | −33.902 |
+
+Las reglas no se equivocan todas del mismo lado. «Igual en cada hexágono habitado», «Por cantidad de manzanos» y «Por área de los manzanos» ponen gente de menos cerca del centro y de más lejos (el signo cambia a 10 km de la plaza). «Densidad que cae con la distancia al centro» y «Área de los manzanos × distancia al centro» ponen gente de más cerca del centro y de menos lejos (el signo cambia a 6 km de la plaza).
+
 ## Dónde falla la regla: autocorrelación espacial del error
 
 | Regla | Mal ubicada (res 8) | I de Moran del error | z | Le sobra, agrupado (alto-alto) | Le falta, agrupado (bajo-bajo) |
