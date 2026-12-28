@@ -16,8 +16,9 @@ no pide registro. Abre una sesión anónima y ofrece, para cualquier municipio:
 | `ficha-tecnica/verificar-validar` | si el conjunto llega a la cantidad mínima de personas que fija el INE, y cuántas personas y viviendas tiene |
 
 El cliente hace una consulta por vez con una pausa de 1 segundo, renueva la sesión cuando vence y
-reintenta con espera creciente (5, 10, 20 s) si el servidor falla. La primera descarga completa
-del área metropolitana son unas 1.500 consultas.
+reintenta con espera creciente (5, 10, 20 s) si el servidor falla o pide bajar el ritmo. La primera
+descarga completa del área metropolitana son unas 2.030 consultas, más una de validación por cada
+conjunto que no se publica.
 
 **Condiciones de uso.** El
 [aviso legal del INE](https://cpv2024.ine.gob.bo/index.php/aviso-legal-y-terminos-de-uso/) alcanza a todo
@@ -29,8 +30,14 @@ municipio). Qué cuenta como «no autorizado» lo define el INE: hay que consult
 ## 2. El secreto estadístico se respeta (`extraer.py`)
 
 El geoportal no publica la ficha de un conjunto con muy poca gente: en ese caso contesta con un
-mensaje en vez del Excel. El cliente lo registra como «no publicado» y **no guarda nada de lo que
-diga el mensaje**.
+mensaje en vez del Excel. Como un error cualquiera también llega sin Excel, el cliente pregunta en la
+consulta de validación si ese conjunto se publica. Solo si la respuesta es que no, lo registra como «no
+publicado», y **no guarda nada de lo que diga del conjunto**. Un límite de ritmo se espera y se reintenta;
+cualquier otra respuesta corta la descarga sin dejar nada guardado de ese conjunto.
+
+La tabla versionada se bajó con una versión anterior del cliente, sin esa confirmación: tomaba como «no
+publicado» cualquier mensaje. No se puede descartar que alguno de los 350 hexágonos sin ficha propia haya sido
+un error. El efecto es chico: entre todos juntan 3.041 personas de 2.062.326.
 
 Para los hexágonos no publicados hay una sola operación permitida: **sumar hacia arriba**. Los
 hexágonos no publicados de un mismo padre H3 de resolución 7 (~5 km²) se piden juntos, como un
@@ -54,7 +61,7 @@ de orden 0,01 %. Los agujeros restan y la orientación de los anillos no importa
 La ficha se pide **por hexágono**, con todos los manzanos cuyo centroide cae adentro, aunque sean de
 municipios distintos (los hexágonos de borde). Así:
 
-* son unas 1.400 consultas en vez de las 37.000 que haría falta manzano por manzano;
+* son 1.933 fichas en vez de las 35.279 que haría falta manzano por manzano;
 * casi todos los hexágonos superan solos el mínimo del INE;
 * cada valor de la tabla es **una ficha del INE**, no una suma hecha aquí.
 
