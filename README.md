@@ -284,8 +284,26 @@ Gráficas sugeridas: el mapa LISA como **capa** del mapa del censo (color por `c
 `pob` y `est`), y la tabla por quintil **leída de `quintiles`** en vez de recalcularla en el navegador. En el
 tooltip de un porcentaje, el intervalo de `ic` y una marca si `r` es 1.
 
+## Condiciones de uso del INE
+
+El [aviso legal del portal del Censo 2024](https://cpv2024.ine.gob.bo/index.php/aviso-legal-y-terminos-de-uso/)
+(actualizado el 25-ago-2025, leído el 28-dic-2026) alcanza a cualquier sistema del dominio `*.ine.gob.bo`,
+incluido el geoportal de donde salen estos datos. Lo que importa para este repositorio:
+
+* **Descarga automática.** Prohíbe interferir con el funcionamiento del sitio, «incluyendo, entre otros, hackeo,
+  introducción de virus o scraping no autorizado». Qué cuenta como «no autorizado» lo define el INE. `make extraer`
+  hace consultas automáticas: antes de correrlo, consultar al INE. Las cifras de este repositorio se reproducen sin
+  ese paso.
+* **Uso comercial.** No permite usar los datos con fines comerciales «sin autorización previa del INE o sin
+  respetar la fuente y contexto originales».
+* **Dato por manzano.** Los datos son oficiales hasta el nivel de municipio; «a nivel comunidad o manzana tienen
+  carácter referencial». Las cifras por hexágono se arman con manzanos, así que también son referenciales.
+* **Cita.** Pide mencionar la fuente e identificar qué son cálculos propios (ver [Licencia](#licencia)).
+
 ## Límites
 
+* **Dato referencial.** El INE da por oficial el dato hasta el municipio; por manzano es referencial. Lo mismo
+  vale para estas cifras por hexágono: sirven para comparar zonas, no para certificar una población.
 * **Centroide, no área.** Un manzano entero va al hexágono que contiene su centroide. Un manzano grande que
   cruza el borde de un hexágono queda de un solo lado.
 * **Los grupos son estimaciones.** Los hexágonos `grupo_r7` reparten la ficha de su grupo según el área de
@@ -308,7 +326,7 @@ python -m venv .venv && source .venv/bin/activate   # Python 3.12
 make instalar
 make check        # ruff, formato, mypy estricto y pytest
 make reproducir   # build + report + export-web desde data/: cifras, figuras y README (sin red)
-make extraer      # opcional: baja del geoportal lo que falte (~30 min la primera vez, 1 consulta por segundo)
+make extraer      # opcional, con red: leer antes «Condiciones de uso del INE» (~30 min, 1 consulta por segundo)
 ```
 
 El CI corre `make check` y `make reproducir` en cada cambio y falla si `outputs/` o el README no salen
@@ -335,5 +353,6 @@ iguales a los versionados.
 
 El código es MIT ([LICENSE](LICENSE)). Los datos son del Instituto Nacional de Estadística de Bolivia, Censo
 de Población y Vivienda 2024; las tablas de `data/` y `outputs/` son una elaboración propia a partir de ellos,
-no una publicación oficial del INE. Al reutilizarlas, citar: «Fuente: INE, Censo de Población y Vivienda
+no una publicación oficial del INE, y la licencia MIT no se extiende a ellos: valen las
+[condiciones del INE](#condiciones-de-uso-del-ine). Al reutilizarlas, citar: «Fuente: INE, Censo de Población y Vivienda
 2024. Elaboración propia por hexágono H3».

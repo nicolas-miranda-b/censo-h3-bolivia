@@ -19,6 +19,13 @@ El cliente hace una consulta por vez con una pausa de 1 segundo, renueva la sesi
 reintenta con espera creciente (5, 10, 20 s) si el servidor falla. La primera descarga completa
 del área metropolitana son unas 1.500 consultas.
 
+**Condiciones de uso.** El
+[aviso legal del INE](https://cpv2024.ine.gob.bo/index.php/aviso-legal-y-terminos-de-uso/) alcanza a todo
+`*.ine.gob.bo`: prohíbe el «scraping no autorizado», pide autorización previa para el uso comercial de los
+datos y aclara que el dato por comunidad o manzana «tiene carácter referencial» (es oficial hasta el
+municipio). Qué cuenta como «no autorizado» lo define el INE: hay que consultarlo antes de correr
+`make extraer`. El resto del repositorio trabaja sin red, desde las tablas versionadas.
+
 ## 2. El secreto estadístico se respeta (`extraer.py`)
 
 El geoportal no publica la ficha de un conjunto con muy poca gente: en ese caso contesta con un

@@ -13,6 +13,11 @@ from pathlib import Path
 
 from censo import __version__, config
 
+AVISO_EXTRAER = (
+    "Aviso: las condiciones de uso del INE alcanzan a todo *.ine.gob.bo y prohíben el «scraping no autorizado». "
+    f"Leerlas antes de descargar: {config.AVISO_LEGAL_INE}"
+)
+
 
 def _argumentos() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -38,6 +43,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.comando == "extraer":
         from censo.extraer import consolidar, descargar
 
+        print(AVISO_EXTRAER, file=sys.stderr)
         descargar()
         consolidar()
         return 0

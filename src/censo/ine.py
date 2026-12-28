@@ -1,6 +1,9 @@
 """Cliente del geoportal del Censo 2024 (INE Bolivia).
 
-El geoportal (https://geoportal.ine.gob.bo) es público: abre una sesión anónima, devuelve los
+Antes de usarlo hay que leer las condiciones del INE (`config.AVISO_LEGAL_INE`): alcanzan a todo
+`*.ine.gob.bo` y prohíben el «scraping no autorizado». El README resume lo que dicen.
+
+El geoportal (https://geoportal.ine.gob.bo) no pide registro: abre una sesión anónima, devuelve los
 polígonos de los manzanos de un municipio y arma una «ficha resumen» en Excel para cualquier
 conjunto de manzanos. Si el conjunto tiene menos gente de la mínima que fija el INE, no hay ficha:
 el secreto estadístico se respeta y el cliente lo informa con `Suprimido`.
