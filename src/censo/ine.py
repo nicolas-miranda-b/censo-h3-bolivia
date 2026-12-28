@@ -1,9 +1,16 @@
 """Cliente del geoportal del Censo 2024 (INE Bolivia).
 
-El geoportal (https://geoportal.ine.gob.bo) es público: abre una sesión anónima, devuelve los
+Antes de usarlo hay que leer las condiciones del INE (`config.AVISO_LEGAL_INE`): alcanzan a todo
+`*.ine.gob.bo` y prohíben el «scraping no autorizado». El README resume lo que dicen.
+
+El geoportal (https://geoportal.ine.gob.bo) no pide registro: abre una sesión anónima, devuelve los
 polígonos de los manzanos de un municipio y arma una «ficha resumen» en Excel para cualquier
 conjunto de manzanos. Si el conjunto tiene menos gente de la mínima que fija el INE, no hay ficha:
 el secreto estadístico se respeta y el cliente lo informa con `Suprimido`.
+
+Una respuesta sin ficha solo cuenta como «no publicada» si el geoportal lo confirma en su consulta de
+validación. Cualquier otra respuesta es un error: la descarga se corta y no queda nada guardado de ese
+conjunto, así que la próxima corrida lo vuelve a pedir.
 
 El cliente va de a una consulta por vez, con una pausa entre consultas, y reintenta con espera
 creciente si el servidor falla.
@@ -11,7 +18,6 @@ creciente si el servidor falla.
 
 from __future__ import annotations
 
-import json
 import time
 from collections.abc import Sequence
 from typing import Any
@@ -34,6 +40,17 @@ CABECERAS = {
     "Referer": "https://geoportal.ine.gob.bo/",
     "User-Agent": "censo-h3/1.0 (proyecto de datos abiertos)",
 }
+
+
+# Rechazos que se pasan solos (tiempo agotado, límite de ritmo): se reintentan igual que un error 5xx.
+PASAJEROS = (408, 429)
+ESPERA_MAXIMA_S = 300.0
+
+
+def _retry_after(r: requests.Response) -> float:
+    """Segundos que pide esperar el servidor (cabecera Retry-After); 0 si no lo dice en segundos."""
+    texto = r.headers.get("Retry-After", "")
+    return min(float(texto), ESPERA_MAXIMA_S) if texto.isdigit() else 0.0
 
 
 class Suprimido(Exception):
@@ -68,6 +85,7 @@ class ClienteINE:
     def _post(self, ruta: str, cuerpo: dict[str, Any]) -> requests.Response:
         ultimo_error: Exception | None = None
         for intento in range(self.reintentos):
+            espera = min(60.0, 5.0 * 2**intento)
             self._esperar_turno()
             try:
                 r = self._s.post(BASE + ruta, json=cuerpo, timeout=self.timeout_s)
@@ -77,11 +95,12 @@ class ClienteINE:
                 if r.status_code in (401, 403):
                     self._abrir_sesion()  # la sesión vence: se abre otra y se repite
                     ultimo_error = RuntimeError(f"HTTP {r.status_code}")
-                elif r.status_code >= 500:
+                elif r.status_code in PASAJEROS or r.status_code >= 500:
                     ultimo_error = RuntimeError(f"HTTP {r.status_code}")
+                    espera = max(espera, _retry_after(r))
                 else:
                     return r
-            time.sleep(min(60.0, 5.0 * 2**intento))
+            time.sleep(espera)
         raise RuntimeError(f"{ruta}: falló {self.reintentos} veces") from ultimo_error
 
     def buscar(self, nombre: str) -> list[dict[str, Any]]:
@@ -108,13 +127,15 @@ class ClienteINE:
         es_xlsx = r.content[:2] == b"PK"
         if r.ok and es_xlsx:
             return r.content
-        if r.status_code < 500 and not es_xlsx:
-            try:
-                cuerpo = r.json()
-            except json.JSONDecodeError:
-                cuerpo = None
-            if isinstance(cuerpo, dict):
-                # El geoportal contesta en JSON cuando no publica la ficha. No se guarda lo que
-                # diga del conjunto: solo que no se publica.
-                raise Suprimido()
+        if not es_xlsx and self._no_publica(codigos):
+            raise Suprimido()
         raise RuntimeError(f"Ficha: respuesta inesperada (HTTP {r.status_code}, {r.headers.get('content-type')})")
+
+    def _no_publica(self, codigos: Sequence[str]) -> bool:
+        """Si el propio geoportal confirma que no publica el conjunto (`validado` es falso).
+
+        Sin ficha no alcanza para decir «no publicado»: un límite de ritmo, un código inválido o un aviso de
+        mantenimiento también contestan en JSON. De la respuesta se mira solo `validado`: no se guarda nada
+        de lo que diga del conjunto.
+        """
+        return self.validar(codigos).get("validado") is False

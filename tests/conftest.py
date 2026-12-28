@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from censo.config import CENTRO
-from censo.datos import Censo
+from censo.datos import Censo, Totales
 from censo.geo import distancia_km
 
 
@@ -54,21 +54,41 @@ def armar_censo(n_anillos: int = 3, semilla: int = 7) -> Censo:
     for k in v:
         v[k] = v[k].astype(np.float64)
         v[k][0] = np.nan
+    manzanos = np.maximum(1, np.round(pob / 150)).astype(np.int64)
+    area = np.maximum(0.01, pob / 20000) * rng.uniform(0.7, 1.3, n)
     return Censo(
         celdas=celdas,
         municipios=("070101",) * n,
         fuente=tuple(fuente),
         grupo=("",) * n,
-        manzanos=np.maximum(1, np.round(pob / 150)).astype(np.int64),
-        area_manzanos_km2=np.maximum(0.01, pob / 20000) * rng.uniform(0.7, 1.3, n),
+        manzanos=manzanos,
+        area_manzanos_km2=area,
         lat=lat,
         lon=lon,
         dist_centro_km=d,
         area_celda_km2=np.array([h3.cell_area(c, unit="km^2") for c in celdas]),
+        codigos_municipio=("070101",),
+        manzanos_municipio=manzanos[:, None],
+        area_municipio_km2=area[:, None],
         variables=v,
+    )
+
+
+def armar_totales(c: Censo) -> Totales:
+    """El total oficial de un censo armado: la gente de la tabla más 500 personas sin dato."""
+    return Totales(
+        nombre={"070101": "SCZ"},
+        personas={"070101": int(np.nansum(c.poblacion)) + 500},
+        viviendas={"070101": 1},
+        manzanos={"070101": int(c.manzanos.sum())},
     )
 
 
 @pytest.fixture
 def censo() -> Censo:
     return armar_censo()
+
+
+@pytest.fixture
+def totales(censo: Censo) -> Totales:
+    return armar_totales(censo)

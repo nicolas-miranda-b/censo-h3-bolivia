@@ -11,15 +11,16 @@ from pathlib import Path
 import numpy as np
 
 from censo import config
+from censo.espacial import BANDAS_KM
 from censo.formato import decimal, miles, pct
 from censo.geo import zona
 from censo.indicadores import COMPONENTES_NSE, DENOMINADORES, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
-from censo.linea_base import N_MAS_POBLADOS, REGLAS, regla, repartir
+from censo.linea_base import N_MAS_POBLADOS, REGLAS, lado, regla
 from censo.pipeline import RESOLUCIONES_LINEA_BASE, Resultado
 from censo.ruido import INDICADORES_WEB
 from censo.salidas import resumen_autocorrelacion, resumen_ruido
 
-BLOQUES = ("titular", "", "ingles", "datos", "validacion", "linea-base", "autocorrelacion", "nse", "ruido")
+BLOQUES = ("titular", "", "ingles", "datos", "validacion", "linea-base", "sesgo", "autocorrelacion", "nse", "ruido")
 NOMBRE_WEB = {"sup": "Educación superior", "seg": "Caja o seguro privado", "int": "Internet", "auto": "Se automedica"}
 NOMBRE_COMPONENTE = {
     "superior": "educación superior",
@@ -48,8 +49,7 @@ def _estimada(res: Resultado, clave: str) -> tuple[np.ndarray, np.ndarray, np.nd
     propia = c.mascara("hexagono")
     idx = np.nonzero(propia)[0]
     real = c.poblacion[propia]
-    est = repartir(float(real.sum()), regla(clave).peso(c)[propia])
-    return idx, real, est
+    return idx, real, res.estimadas[clave]
 
 
 def _signo(texto: str) -> str:
@@ -128,20 +128,18 @@ def bloque_autocorrelacion(res: Resultado) -> str:
         "|---|---:|---:|---:|---:|---:|",
     ]
     for b in ac["bandas"]:
-        tramo = (
-            f"{decimal(b['desde_km'], 0)} a {decimal(b['hasta_km'], 0)} km"
-            if b["hasta_km"] is not None
-            else f"{decimal(b['desde_km'], 0)} km o más"
-        )
+        tramo = _tramo(b["desde_km"], b["hasta_km"])
         filas.append(f"| {tramo} | {b['hexagonos']} | {b['BB']} | {b['AA']} | {b['AB'] + b['BA']} | {b['ns']} |")
     aa, bb = ac["clusteres"]["AA"], ac["clusteres"]["BB"]
-    rel = ac["relativo"]
+    rel, bandas_lejos = ac["relativo"], ac["bandas"][-1]
     filas += [
         "",
         f"Los {bb['hexagonos'] + aa['hexagonos']} hexágonos de los dos clústeres juntan el "
         f"{pct(ac['error_absoluto_en_aa_bb'], 0)} del error absoluto de la regla. En el bajo-bajo viven "
         f"{miles(bb['personas_censo'])} personas y la regla pone {miles(bb['personas_regla'])}; en el alto-alto "
         f"viven {miles(aa['personas_censo'])} y pone {miles(aa['personas_regla'])}. "
+        f"A {decimal(bandas_lejos['desde_km'], 0)} km o más hay {bandas_lejos['BB']} hexágonos con falta agrupada, "
+        f"{ac['bb_lejos_otros_municipios']} de ellos en los otros municipios, que tienen su propio centro. "
         f"Con el error relativo ({rel['error']}) en vez del error en personas, el I es {decimal(rel['moran_i'], 2)} "
         f"(p = {decimal(rel['p'], 3)}): la conclusión no depende de la medida.",
     ]
@@ -210,8 +208,10 @@ def bloque_principal(res: Resultado) -> str:
         "no publica a esa escala).",
         "",
         f"**Sin el censo por manzano, la mejor regla barata deja al {pct(mejor.mal_ubicada, 0)} de la gente en el "
-        f"hexágono equivocado.** Es «{regla(mejor.clave).nombre.lower()}», y de los {N_MAS_POBLADOS} hexágonos "
-        f"más poblados acierta {mejor.acierto_top}. La regla de la ciudad simulada del "
+        f"hexágono equivocado.** Es «{regla(mejor.clave).nombre.lower()}»: el total oficial de cada municipio, "
+        f"repartido entre sus hexágonos según sus manzanos. De los {N_MAS_POBLADOS} hexágonos más poblados acierta "
+        f"{mejor.acierto_top}. Si en vez del total de cada municipio se reparte uno solo para los {n_mun}, el error "
+        f"sube a {pct(mejor.mal_ubicada_un_total, 0)}. La regla de la ciudad simulada del "
         f"[geomodelo-retail](https://github.com/nicolas-miranda-b/geomodelo-retail) (densidad que cae con la distancia "
         f"al centro) mueve al {pct(centro.mal_ubicada, 0)} y acierta {centro.acierto_top} de "
         f"{N_MAS_POBLADOS}. Sumando a hexágonos de {LADO[7]} el error de la mejor regla baja a "
@@ -252,8 +252,9 @@ def bloque_ingles(res: Resultado) -> str:
         f"{len(res.totales.nombre)} municipalities, {miles(len(res.censo)).replace('.', ',')} resolution-"
         f"{config.RESOLUCION} hexagons; the table covers {pct(cob.suma_tabla / cob.total_oficial, 2).replace(',', '.')}"
         f" of the official total and reconciles with it. Without block-level census data, the best cheap rule "
-        f"(allocating by {nombres_en[mejor.clave]}) puts {pct(mejor.mal_ubicada, 0)} of people in the wrong "
-        f"hexagon and finds {mejor.acierto_top} of the {N_MAS_POBLADOS} most populated ones; the distance-decay "
+        f"(allocating each municipality's official total by {nombres_en[mejor.clave]}) "
+        f"puts {pct(mejor.mal_ubicada, 0)} of people in the wrong hexagon and "
+        f"finds {mejor.acierto_top} of the {N_MAS_POBLADOS} most populated ones; the distance-decay "
         f"rule behind geomodelo-retail's simulated city misplaces {pct(centro.mal_ubicada, 0)} and finds "
         f"{centro.acierto_top}; the worst rule ({nombres_en[peor.clave]}) misplaces {pct(peor.mal_ubicada, 0)}. "
         f"**The error is spatially clustered, not noise**: Moran's I of the best rule's error is "
@@ -326,8 +327,8 @@ def bloque_validacion(res: Resultado) -> str:
 def bloque_linea_base(res: Resultado) -> str:
     filas = [
         "| Regla | Población mal ubicada (res 8) | Acierto en los 20 más poblados | Correlación de rangos | "
-        "Mal ubicada (res 7) | Mal ubicada (res 6) |",
-        "|---|---:|---:|---:|---:|---:|",
+        "Mal ubicada (res 7) | Mal ubicada (res 6) | Con un solo total (res 8) |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     mejor = res.mejor_regla().clave
     for r in REGLAS:
@@ -335,15 +336,73 @@ def bloque_linea_base(res: Resultado) -> str:
         nombre = f"**{r.nombre}**" if r.clave == mejor else r.nombre
         filas.append(
             f"| {nombre} | {pct(e8.mal_ubicada, 0)} | {e8.acierto_top} de {N_MAS_POBLADOS} | "
-            f"{decimal(e8.spearman, 2)} | {pct(e7.mal_ubicada, 0)} | {pct(e6.mal_ubicada, 0)} |"
+            f"{decimal(e8.spearman, 2)} | {pct(e7.mal_ubicada, 0)} | {pct(e6.mal_ubicada, 0)} | "
+            f"{pct(e8.mal_ubicada_un_total, 0)} |"
         )
     n = {k: res.error(REGLAS[0].clave, k).hexagonos for k in RESOLUCIONES_LINEA_BASE}
     filas += [
         "",
         f"Comparación en los {miles(n[8])} hexágonos con ficha propia ({miles(n[7])} a resolución 7, "
-        f"{miles(n[6])} a resolución 6). Cada regla reparte el mismo total que el censo entre esos hexágonos.",
+        f"{miles(n[6])} a resolución 6). Cada municipio reparte su total oficial entre esos hexágonos (todos los "
+        "totales por un mismo factor, para que sumen lo mismo que el censo ahí). La última columna es la referencia "
+        f"más floja: un solo total para los {len(res.totales.nombre)} municipios juntos.",
     ]
     return "\n".join(filas)
+
+
+def _tramo(desde: float, hasta: float | None) -> str:
+    if hasta is None:
+        return f"{decimal(desde, 0)} km o más"
+    return f"{decimal(desde, 0)} a {decimal(hasta, 0)} km"
+
+
+def _con_signo(v: float) -> str:
+    return ("+" if round(v) > 0 else "") + _signo(miles(v))
+
+
+def _corte(sesgo: tuple[float, ...]) -> float:
+    """Distancia (borde de banda) donde el sesgo cambia de signo por primera vez."""
+    return next(BANDAS_KM[j] for j in range(1, len(sesgo)) if (sesgo[j] > 0) != (sesgo[0] > 0))
+
+
+FRASE_LADO = {
+    "falta cerca": "de menos cerca del centro y de más lejos",
+    "sobra cerca": "de más cerca del centro y de menos lejos",
+    "mixto": "de más en unas distancias y de menos en otras, sin un solo cambio",
+}
+
+
+def frase_sesgo(sesgos: dict[str, tuple[float, ...]]) -> str:
+    """De qué lado se equivoca cada regla, en palabras. Lo que dice sale del signo de cada banda."""
+    grupos: dict[str, list[str]] = {}
+    for clave, s in sesgos.items():
+        grupos.setdefault(lado(s), []).append(clave)
+    partes = []
+    for tipo, claves in grupos.items():
+        nombres = [f"«{regla(k).nombre}»" for k in claves]
+        lista = nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+        verbo = "pone gente" if len(claves) == 1 else "ponen gente"
+        texto = f"{lista} {verbo} {FRASE_LADO[tipo]}"
+        if tipo != "mixto":
+            cortes = sorted({_corte(sesgos[k]) for k in claves})
+            texto += f" (el signo cambia a {' o a '.join(decimal(x, 0) for x in cortes)} km de la plaza)"
+        partes.append(texto + ".")
+    if len(grupos) == 1 and "mixto" not in grupos:
+        return "Las reglas se equivocan todas del mismo lado. " + partes[0]
+    return "Las reglas no se equivocan todas del mismo lado. " + " ".join(partes)
+
+
+def bloque_sesgo(res: Resultado) -> str:
+    tramos = [_tramo(d, h) for d, h in zip(BANDAS_KM, (*BANDAS_KM[1:], None), strict=True)]
+    mejor = res.mejor_regla().clave
+    filas = [
+        "| Personas de más (+) o de menos (−), por distancia a la plaza | " + " | ".join(tramos) + " |",
+        "|---|" + "---:|" * len(tramos),
+    ]
+    for r in REGLAS:
+        nombre = f"**{r.nombre}**" if r.clave == mejor else r.nombre
+        filas.append(f"| {nombre} | " + " | ".join(_con_signo(v) for v in res.sesgo[r.clave]) + " |")
+    return "\n".join([*filas, "", frase_sesgo(res.sesgo)])
 
 
 def bloque_nse(res: Resultado) -> str:
@@ -377,6 +436,7 @@ def bloques(res: Resultado) -> dict[str, str]:
         "datos": bloque_datos(res),
         "validacion": bloque_validacion(res),
         "linea-base": bloque_linea_base(res),
+        "sesgo": bloque_sesgo(res),
         "autocorrelacion": bloque_autocorrelacion(res),
         "nse": bloque_nse(res),
         "ruido": bloque_ruido(res),
@@ -415,6 +475,7 @@ def escribir_reporte(res: Resultado, destino: Path = config.SALIDAS) -> Path:
             b["validacion"],
             "## Línea base",
             b["linea-base"],
+            b["sesgo"],
             "## Dónde falla la regla: autocorrelación espacial del error",
             b["autocorrelacion"],
             "## Nivel socioeconómico",

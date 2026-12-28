@@ -15,7 +15,7 @@ from typing import Any
 from censo import config
 from censo.espacial import NO_SIGNIFICATIVO
 from censo.indicadores import DENOMINADORES, INDICADORES, INDICADORES_QUINTIL, tabla_quintiles
-from censo.linea_base import REGLAS, regla, repartir
+from censo.linea_base import REGLAS, regla
 from censo.pipeline import Resultado
 from censo.ruido import INDICADORES_WEB
 from censo.salidas import resumen
@@ -82,8 +82,7 @@ def datos(res: Resultado) -> dict[str, Any]:
     propia = c.mascara("hexagono")
     mejor = regla(res.mejor_regla().clave)
     estimada = [math.nan] * len(c)
-    est = repartir(float(c.poblacion[propia].sum()), mejor.peso(c)[propia])
-    for i, v in zip([int(i) for i in propia.nonzero()[0]], est, strict=True):
+    for i, v in zip([int(i) for i in propia.nonzero()[0]], res.estimadas[mejor.clave], strict=True):
         estimada[i] = float(v)
 
     analisis = res.espacial[mejor.clave]

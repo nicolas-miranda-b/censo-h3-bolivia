@@ -23,7 +23,7 @@ from numpy.typing import NDArray
 from censo import config
 from censo.espacial import NO_SIGNIFICATIVO
 from censo.formato import decimal, miles, pct
-from censo.linea_base import REGLAS, regla, repartir
+from censo.linea_base import REGLAS, regla
 from censo.pipeline import RESOLUCIONES_LINEA_BASE, Resultado
 
 RAMPA = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
@@ -270,8 +270,7 @@ def figura_error(res: Resultado, ruta: Path) -> None:
     mejor = regla(res.mejor_regla().clave)
     propia = c.mascara("hexagono")
     real = c.poblacion[propia]
-    est = repartir(float(real.sum()), mejor.peso(c)[propia])
-    dif = est - real
+    dif = res.estimadas[mejor.clave] - real
     figura, eje = _mapa(
         f"Dónde se equivoca la mejor regla: «{mejor.nombre.lower()}»",
         "Personas que la regla pone de más (rojo) o de menos (azul) en cada hexágono.\n"

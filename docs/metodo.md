@@ -16,14 +16,28 @@ no pide registro. Abre una sesión anónima y ofrece, para cualquier municipio:
 | `ficha-tecnica/verificar-validar` | si el conjunto llega a la cantidad mínima de personas que fija el INE, y cuántas personas y viviendas tiene |
 
 El cliente hace una consulta por vez con una pausa de 1 segundo, renueva la sesión cuando vence y
-reintenta con espera creciente (5, 10, 20 s) si el servidor falla. La primera descarga completa
-del área metropolitana son unas 1.500 consultas.
+reintenta con espera creciente (5, 10, 20 s) si el servidor falla o pide bajar el ritmo. La primera
+descarga completa del área metropolitana son unas 2.030 consultas, más una de validación por cada
+conjunto que no se publica.
+
+**Condiciones de uso.** El
+[aviso legal del INE](https://cpv2024.ine.gob.bo/index.php/aviso-legal-y-terminos-de-uso/) alcanza a todo
+`*.ine.gob.bo`: prohíbe el «scraping no autorizado», pide autorización previa para el uso comercial de los
+datos y aclara que el dato por comunidad o manzana «tiene carácter referencial» (es oficial hasta el
+municipio). Qué cuenta como «no autorizado» lo define el INE: hay que consultarlo antes de correr
+`make extraer`. El resto del repositorio trabaja sin red, desde las tablas versionadas.
 
 ## 2. El secreto estadístico se respeta (`extraer.py`)
 
 El geoportal no publica la ficha de un conjunto con muy poca gente: en ese caso contesta con un
-mensaje en vez del Excel. El cliente lo registra como «no publicado» y **no guarda nada de lo que
-diga el mensaje**.
+mensaje en vez del Excel. Como un error cualquiera también llega sin Excel, el cliente pregunta en la
+consulta de validación si ese conjunto se publica. Solo si la respuesta es que no, lo registra como «no
+publicado», y **no guarda nada de lo que diga del conjunto**. Un límite de ritmo se espera y se reintenta;
+cualquier otra respuesta corta la descarga sin dejar nada guardado de ese conjunto.
+
+La tabla versionada se bajó con una versión anterior del cliente, sin esa confirmación: tomaba como «no
+publicado» cualquier mensaje. No se puede descartar que alguno de los 350 hexágonos sin ficha propia haya sido
+un error. El efecto es chico: entre todos juntan 3.041 personas de 2.062.326.
 
 Para los hexágonos no publicados hay una sola operación permitida: **sumar hacia arriba**. Los
 hexágonos no publicados de un mismo padre H3 de resolución 7 (~5 km²) se piden juntos, como un
@@ -47,7 +61,7 @@ de orden 0,01 %. Los agujeros restan y la orientación de los anillos no importa
 La ficha se pide **por hexágono**, con todos los manzanos cuyo centroide cae adentro, aunque sean de
 municipios distintos (los hexágonos de borde). Así:
 
-* son unas 1.400 consultas en vez de las 37.000 que haría falta manzano por manzano;
+* son 1.933 fichas en vez de las 35.279 que haría falta manzano por manzano;
 * casi todos los hexágonos superan solos el mínimo del INE;
 * cada valor de la tabla es **una ficha del INE**, no una suma hecha aquí.
 
@@ -101,25 +115,38 @@ orden, ese componente manda demasiado.
 
 ## 7. Línea base: repartir la población sin el censo (`linea_base.py`)
 
-Sin las fichas por hexágono, lo habitual es tomar el total del municipio y repartirlo con una
-regla. Se comparan cinco, todas con datos que se tienen sin el censo por manzano:
+Sin las fichas por hexágono, lo habitual es tomar el total de cada municipio y repartirlo
+entre sus hexágonos con una regla. Se comparan cinco, todas con datos que se tienen sin el censo por manzano:
 
 | Regla | Peso de cada hexágono |
 |---|---|
-| Igual en cada hexágono habitado | 1 si tiene al menos un manzano |
+| Igual en cada hexágono habitado | 1 si tiene al menos un manzano del municipio |
 | Densidad que cae con la distancia al centro | exp(−d / 6 km), la regla de la ciudad simulada del geomodelo-retail |
-| Por cantidad de manzanos | número de manzanos |
-| Por área de los manzanos | m² amanzanados |
+| Por cantidad de manzanos | número de manzanos del municipio |
+| Por área de los manzanos | m² amanzanados del municipio |
 | Área de los manzanos × distancia al centro | m² amanzanados × exp(−d / 6 km) |
 
-Cada regla reparte **el mismo total** que el censo entre los **mismos hexágonos** (los que tienen
-ficha propia), así que el error es solo de ubicación. Se mide con:
+Cada municipio reparte **su propio total** oficial entre sus hexágonos con ficha propia. Los totales se
+escalan por un mismo factor (gente en esos hexágonos / total oficial, 0,9985) para que cada regla sume lo
+mismo que el censo: así el error es solo de ubicación. Un hexágono de borde recibe de cada uno de sus
+municipios: en las reglas de manzanos y de área, según los manzanos o los m² de cada uno; en las otras
+dos, su peso se divide según la parte de sus manzanos que es de cada municipio.
+
+Como referencia se calcula también el reparto de **un solo total** para los seis municipios juntos. Es una
+regla más floja, porque no usa que el INE publica el total de cada uno, y con ella todas las reglas se
+equivocan más (última columna de la tabla del README).
+
+El error se mide con:
 
 * **población mal ubicada** = ½ Σ |estimada − censo| / Σ censo: la fracción de la gente que habría
   que mover de hexágono para que el mapa estimado coincida con el censo (índice de disimilitud);
 * **acierto en los 20 más poblados**: de los 20 hexágonos con más gente según el censo, cuántos
   están entre los 20 primeros de la regla;
 * **correlación de rangos** (Spearman) y **error mediano** por hexágono.
+
+El **lado del error** se mide con el sesgo por distancia: la suma de (estimada − censo) en cada banda de
+distancia a la plaza (0, 3, 6, 10 y 15 km). La frase del README («de menos cerca del centro y de más lejos» o
+al revés) la escribe `reporte.frase_sesgo` según el signo de cada banda, regla por regla.
 
 La **sensibilidad a la escala** repite todo sumando los hexágonos a resolución 7 (~5 km²) y 6
 (~36 km²): un distrito entero se estima mejor que un barrio.

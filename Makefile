@@ -7,7 +7,7 @@ help:
 	@echo "make instalar    entorno de desarrollo (pip install -e '.[dev]')"
 	@echo "make check       ruff check, ruff format --check, mypy estricto y pytest"
 	@echo "make reproducir  build + report + export-web: las cifras y figuras del README (sin red)"
-	@echo "make extraer     baja del geoportal del INE lo que falte y rehace data/ (con red, ~30 min la primera vez)"
+	@echo "make extraer     baja del geoportal del INE lo que falte y rehace data/ (con red; leer antes las condiciones del INE en el README)"
 	@echo "make formatear   aplica ruff format y las correcciones automáticas de ruff"
 
 instalar:

@@ -23,6 +23,9 @@ RESOLUCION = 8
 # Resolución del grupo al que se suben los hexágonos que el INE no publica solos (res 7: ~5,2 km²).
 RESOLUCION_GRUPO = 7
 
+# Condiciones de uso del INE para todo `*.ine.gob.bo`: hay que leerlas antes de correr `extraer`.
+AVISO_LEGAL_INE = "https://cpv2024.ine.gob.bo/index.php/aviso-legal-y-terminos-de-uso/"
+
 # Ritmo con el geoportal: una consulta a la vez y una pausa entre consultas.
 PAUSA_S = 1.0
 TIMEOUT_S = 180
