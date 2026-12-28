@@ -62,6 +62,7 @@ def resumen_autocorrelacion(res: Resultado) -> dict[str, Any]:
     real = c.poblacion[a.indices]
     est = real + a.error
     dist = c.dist_centro_km[a.indices]
+    otros = np.array([config.MUNICIPIO_CENTRAL not in c.municipios[i] for i in a.indices])
     abs_total = float(np.abs(a.error).sum())
 
     def clusteres(k: str) -> dict[str, Any]:
@@ -94,6 +95,7 @@ def resumen_autocorrelacion(res: Resultado) -> dict[str, Any]:
             {"desde_km": b.desde_km, "hasta_km": b.hasta_km, "hexagonos": b.hexagonos, **b.clusteres}
             for b in espacial.por_banda(dist, a.local.cluster)
         ],
+        "bb_lejos_otros_municipios": int(((cl == "BB") & (dist >= espacial.BANDAS_KM[-1]) & otros).sum()),
         "relativo": {
             "error": f"(estimada − censo) / max(censo, {PISO_RELATIVO:g})",
             "moran_i": round(res.espacial_relativo.moran.i, 4),
@@ -206,6 +208,7 @@ def resumen(res: Resultado) -> dict[str, Any]:
                     "acierto_top": e.acierto_top,
                     "spearman": round(e.spearman, 3),
                     "error_mediano": round(e.error_mediano, 4),
+                    "mal_ubicada_un_total": round(e.mal_ubicada_un_total, 4),
                 }
                 for e in res.errores
             ],
@@ -243,6 +246,7 @@ def escribir_salidas(res: Resultado, destino: Path = config.SALIDAS) -> list[Pat
                 f"acierto_top{N_MAS_POBLADOS}": str(e.acierto_top),
                 "spearman": f"{e.spearman:.3f}",
                 "error_mediano_pct": f"{e.error_mediano * 100:.1f}",
+                "poblacion_mal_ubicada_un_total_pct": f"{e.mal_ubicada_un_total * 100:.1f}",
             }
             for e in res.errores
         ],

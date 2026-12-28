@@ -101,19 +101,28 @@ orden, ese componente manda demasiado.
 
 ## 7. Línea base: repartir la población sin el censo (`linea_base.py`)
 
-Sin las fichas por hexágono, lo habitual es tomar el total del municipio y repartirlo con una
-regla. Se comparan cinco, todas con datos que se tienen sin el censo por manzano:
+Sin las fichas por hexágono, lo habitual es tomar el total de cada municipio y repartirlo
+entre sus hexágonos con una regla. Se comparan cinco, todas con datos que se tienen sin el censo por manzano:
 
 | Regla | Peso de cada hexágono |
 |---|---|
-| Igual en cada hexágono habitado | 1 si tiene al menos un manzano |
+| Igual en cada hexágono habitado | 1 si tiene al menos un manzano del municipio |
 | Densidad que cae con la distancia al centro | exp(−d / 6 km), la regla de la ciudad simulada del geomodelo-retail |
-| Por cantidad de manzanos | número de manzanos |
-| Por área de los manzanos | m² amanzanados |
+| Por cantidad de manzanos | número de manzanos del municipio |
+| Por área de los manzanos | m² amanzanados del municipio |
 | Área de los manzanos × distancia al centro | m² amanzanados × exp(−d / 6 km) |
 
-Cada regla reparte **el mismo total** que el censo entre los **mismos hexágonos** (los que tienen
-ficha propia), así que el error es solo de ubicación. Se mide con:
+Cada municipio reparte **su propio total** oficial entre sus hexágonos con ficha propia. Los totales se
+escalan por un mismo factor (gente en esos hexágonos / total oficial, 0,9985) para que cada regla sume lo
+mismo que el censo: así el error es solo de ubicación. Un hexágono de borde recibe de cada uno de sus
+municipios: en las reglas de manzanos y de área, según los manzanos o los m² de cada uno; en las otras
+dos, su peso se divide según la parte de sus manzanos que es de cada municipio.
+
+Como referencia se calcula también el reparto de **un solo total** para los seis municipios juntos. Es una
+regla más floja, porque no usa que el INE publica el total de cada uno, y con ella todas las reglas se
+equivocan más (última columna de la tabla del README).
+
+El error se mide con:
 
 * **población mal ubicada** = ½ Σ |estimada − censo| / Σ censo: la fracción de la gente que habría
   que mover de hexágono para que el mapa estimado coincida con el censo (índice de disimilitud);

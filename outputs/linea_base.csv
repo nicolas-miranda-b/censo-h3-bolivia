@@ -1,16 +1,16 @@
-regla,nombre,resolucion,hexagonos,poblacion_mal_ubicada_pct,acierto_top20,spearman,error_mediano_pct
-uniforme,Igual en cada hexágono habitado,8,1583,51.9,0,0.025,202.5
-centro,Densidad que cae con la distancia al centro,8,1583,34.8,0,0.607,80.7
-manzanos,Por cantidad de manzanos,8,1583,26.8,1,0.885,73.3
-area_manzanos,Por área de los manzanos,8,1583,46.1,0,0.551,126.4
-area_centro,Área de los manzanos × distancia al centro,8,1583,34.1,0,0.684,71.1
-uniforme,Igual en cada hexágono habitado,7,368,46.5,0,0.856,387.5
-centro,Densidad que cae con la distancia al centro,7,368,29.4,7,0.765,82.3
-manzanos,Por cantidad de manzanos,7,368,24.7,14,0.946,110.4
-area_manzanos,Por área de los manzanos,7,368,40.0,3,0.882,231.8
-area_centro,Área de los manzanos × distancia al centro,7,368,28.2,6,0.796,76.7
-uniforme,Igual en cada hexágono habitado,6,99,40.5,17,0.960,473.6
-centro,Densidad que cae con la distancia al centro,6,99,21.5,15,0.795,88.2
-manzanos,Por cantidad de manzanos,6,99,21.5,18,0.977,140.4
-area_manzanos,Por área de los manzanos,6,99,34.7,18,0.958,264.9
-area_centro,Área de los manzanos × distancia al centro,6,99,21.1,15,0.816,83.9
+regla,nombre,resolucion,hexagonos,poblacion_mal_ubicada_pct,acierto_top20,spearman,error_mediano_pct,poblacion_mal_ubicada_un_total_pct
+uniforme,Igual en cada hexágono habitado,8,1583,42.3,1,0.403,92.7,51.9
+centro,Densidad que cae con la distancia al centro,8,1583,32.6,0,0.670,72.8,34.8
+manzanos,Por cantidad de manzanos,8,1583,21.3,2,0.874,50.9,26.8
+area_manzanos,Por área de los manzanos,8,1583,37.7,0,0.641,67.8,46.1
+area_centro,Área de los manzanos × distancia al centro,8,1583,31.8,0,0.749,64.1,34.1
+uniforme,Igual en cada hexágono habitado,7,368,36.4,1,0.808,141.2,46.5
+centro,Densidad que cae con la distancia al centro,7,368,26.7,7,0.828,72.4,29.4
+manzanos,Por cantidad de manzanos,7,368,17.9,15,0.934,48.1,24.7
+area_manzanos,Por área de los manzanos,7,368,30.8,7,0.856,80.3,40.0
+area_centro,Área de los manzanos × distancia al centro,7,368,25.3,6,0.857,69.5,28.2
+uniforme,Igual en cada hexágono habitado,6,99,28.8,15,0.924,151.4,40.5
+centro,Densidad que cae con la distancia al centro,6,99,17.9,17,0.871,71.6,21.5
+manzanos,Por cantidad de manzanos,6,99,14.6,17,0.974,63.7,21.5
+area_manzanos,Por área de los manzanos,6,99,23.1,15,0.949,74.8,34.7
+area_centro,Área de los manzanos × distancia al centro,6,99,17.4,17,0.886,71.2,21.1

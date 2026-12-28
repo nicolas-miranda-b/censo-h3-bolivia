@@ -41,6 +41,22 @@ def test_manzanos_y_hexagonos_coinciden() -> None:
     assert int(censo.manzanos.sum()) == len(manzanos)
 
 
+def test_manzanos_por_municipio_suman_los_del_hexagono(res: Resultado) -> None:
+    c, t = res.censo, res.totales
+    assert c.manzanos_municipio.sum(axis=1).tolist() == c.manzanos.tolist()
+    assert np.allclose(c.area_municipio_km2.sum(axis=1), c.area_manzanos_km2, atol=1e-4)
+    assert c.manzanos_municipio.sum(axis=0).tolist() == [t.manzanos[m] for m in c.codigos_municipio]
+
+
+def test_repartir_por_municipio_baja_el_error_de_todas_las_reglas(res: Resultado) -> None:
+    """La línea base usa el total de cada municipio, como dice el README. Cifras rehechas aparte: 21,3 % y 26,8 %."""
+    e = res.error("manzanos")
+    assert e.mal_ubicada == pytest.approx(0.2131, abs=5e-4)
+    assert e.mal_ubicada_un_total == pytest.approx(0.2683, abs=5e-4)
+    for x in res.errores:
+        assert x.mal_ubicada <= x.mal_ubicada_un_total
+
+
 def test_sin_dato_no_tiene_valores(res: Resultado) -> None:
     c = res.censo
     sin = c.mascara("sin_dato")

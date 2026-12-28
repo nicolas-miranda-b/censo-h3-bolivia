@@ -15,7 +15,7 @@ from censo import config
 from censo.datos import Censo, Totales, cargar_censo, cargar_totales
 from censo.espacial import Analisis, analizar, clusteres_al_azar
 from censo.indicadores import NSE, calcular_nse, todos
-from censo.linea_base import REGLAS, Error, evaluar, regla, repartir
+from censo.linea_base import REGLAS, Error, estimar, evaluar
 from censo.ruido import Intervalos
 from censo.ruido import calcular as calcular_intervalos
 from censo.validacion import Cobertura, Coherencia, cobertura, cobertura_por_municipio, coherencia
@@ -32,6 +32,7 @@ class Resultado:
     coherencia: Coherencia
     indicadores: dict[str, NDArray[np.float64]]
     nse: NSE
+    estimadas: dict[str, NDArray[np.float64]]  # regla → personas que pone en cada hexágono con ficha propia
     errores: list[Error]  # todas las reglas × resoluciones, en los hexágonos con ficha propia
     espacial: dict[str, Analisis]  # regla → I de Moran y LISA de su error a resolución 8
     espacial_relativo: Analisis  # la mejor regla con el error relativo (sensibilidad a la medida)
@@ -61,25 +62,18 @@ class Resultado:
 PISO_RELATIVO = 500.0
 
 
-def error_regla(c: Censo, clave: str) -> tuple[NDArray[np.int64], NDArray[np.float64]]:
-    """Posiciones de los hexágonos con ficha propia y el error de la regla en personas (estimada − censo)."""
-    propia = c.mascara("hexagono")
-    real = c.poblacion[propia]
-    est = repartir(float(real.sum()), regla(clave).peso(c)[propia])
-    return np.nonzero(propia)[0], np.asarray(est - real, dtype=np.float64)
-
-
 def ejecutar(censo_csv: Path = config.CENSO_CSV, totales_json: Path = config.TOTALES_JSON) -> Resultado:
     c = cargar_censo(censo_csv)
     t = cargar_totales(totales_json)
     propia = c.mascara("hexagono")
-    errores = [e for r in RESOLUCIONES_LINEA_BASE for e in evaluar(c, propia, r)]
+    errores = [e for r in RESOLUCIONES_LINEA_BASE for e in evaluar(c, t, propia, r)]
     celdas = tuple(np.array(c.celdas)[propia].tolist())
     pos = np.nonzero(propia)[0]
-    espacial = {r.clave: analizar(celdas, error_regla(c, r.clave)[1], pos) for r in REGLAS}
-    mejor = min((e for e in errores if e.resolucion == config.RESOLUCION), key=lambda e: e.mal_ubicada).clave
-    _, err = error_regla(c, mejor)
     real = c.poblacion[propia]
+    estimadas = {r.clave: estimar(c, t, r, propia) for r in REGLAS}
+    espacial = {k: analizar(celdas, est - real, pos) for k, est in estimadas.items()}
+    mejor = min((e for e in errores if e.resolucion == config.RESOLUCION), key=lambda e: e.mal_ubicada).clave
+    err = estimadas[mejor] - real
     return Resultado(
         censo=c,
         totales=t,
@@ -88,6 +82,7 @@ def ejecutar(censo_csv: Path = config.CENSO_CSV, totales_json: Path = config.TOT
         coherencia=coherencia(c),
         indicadores=todos(c),
         nse=calcular_nse(c),
+        estimadas=estimadas,
         errores=errores,
         espacial=espacial,
         espacial_relativo=analizar(celdas, err / np.maximum(real, PISO_RELATIVO), pos),

@@ -1,9 +1,11 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from censo.datos import Censo, Totales
 from censo.indicadores import calcular_nse, cuantiles_ponderados, indicador, spearman
-from censo.linea_base import REGLAS, acierto_top, agregar, evaluar, mal_ubicada, repartir
+from censo.linea_base import REGLAS, acierto_top, agregar, estimar, evaluar, mal_ubicada, repartir
 from censo.validacion import cobertura, coherencia
 
 
@@ -32,20 +34,61 @@ def test_agregar_suma_por_padre(censo: Censo) -> None:
     assert agregar(censo.celdas, v, 7).sum() == len(censo)
 
 
-def test_reglas_reparten_el_mismo_total(censo: Censo) -> None:
+def test_reglas_reparten_el_mismo_total(censo: Censo, totales: Totales) -> None:
     m = censo.mascara("hexagono")
-    errores = evaluar(censo, m, 8)
+    errores = evaluar(censo, totales, m, 8)
+    real = censo.poblacion[m].sum()
+    for r in REGLAS:
+        assert estimar(censo, totales, r, m).sum() == pytest.approx(real)
     assert [e.clave for e in errores] == [r.clave for r in REGLAS]
     for e in errores:
         assert 0 <= e.mal_ubicada <= 1
         assert e.hexagonos == int(m.sum())
 
 
-def test_agregar_baja_el_error(censo: Censo) -> None:
+def test_agregar_baja_el_error(censo: Censo, totales: Totales) -> None:
     m = censo.mascara("hexagono")
-    e8 = {e.clave: e.mal_ubicada for e in evaluar(censo, m, 8)}
-    e6 = {e.clave: e.mal_ubicada for e in evaluar(censo, m, 6)}
+    e8 = {e.clave: e.mal_ubicada for e in evaluar(censo, totales, m, 8)}
+    e6 = {e.clave: e.mal_ubicada for e in evaluar(censo, totales, m, 6)}
     assert all(e6[k] <= e8[k] + 1e-12 for k in e8)
+
+
+def test_cada_municipio_reparte_su_propio_total(censo: Censo) -> None:
+    """Dos municipios con la misma cantidad de manzanos y distinta gente: el reparto no los mezcla."""
+    n = len(censo)
+    norte = censo.lat >= np.median(censo.lat)
+    dos = replace(
+        censo,
+        codigos_municipio=("a", "b"),
+        manzanos=np.full(n, 2, dtype=np.int64),
+        manzanos_municipio=np.where(norte[:, None], [[2, 0]], [[0, 2]]).astype(np.int64),
+        area_municipio_km2=np.where(norte[:, None], [[0.1, 0.0]], [[0.0, 0.1]]),
+    )
+    t = Totales(nombre={"a": "A", "b": "B"}, personas={"a": 900, "b": 100}, viviendas={}, manzanos={})
+    m = censo.mascara("hexagono")
+    total = dos.poblacion[m].sum()
+    for r in REGLAS:
+        est = estimar(dos, t, r, m)
+        assert est[norte[m]].sum() == pytest.approx(0.9 * total)
+        assert est.sum() == pytest.approx(total)
+    # con un solo total, manda la cantidad de hexágonos y no la gente de cada municipio
+    uno = estimar(dos, t, REGLAS[0], m, por_municipio=False)
+    assert uno[norte[m]].sum() == pytest.approx(total * norte[m].sum() / m.sum())
+
+
+def test_hexagono_de_borde_recibe_de_sus_dos_municipios(censo: Censo) -> None:
+    n = len(censo)
+    manzanos = np.tile([[3, 0]], (n, 1))
+    manzanos[1] = [1, 2]  # el único con manzanos de los dos municipios
+    dos = replace(
+        censo, codigos_municipio=("a", "b"), manzanos=np.full(n, 3), manzanos_municipio=manzanos.astype(np.int64)
+    )
+    t = Totales(nombre={}, personas={"a": 700, "b": 300}, viviendas={}, manzanos={})
+    m = censo.mascara("hexagono")
+    est = estimar(dos, t, REGLAS[2], m)
+    total = dos.poblacion[m].sum()
+    con_a = 3 * (int(m.sum()) - 1) + 1
+    assert est[0] == pytest.approx(total * (0.3 + 0.7 / con_a))  # la fila 0 no tiene dato: la 1 es la primera
 
 
 def test_indicador_sin_denominador_es_nan(censo: Censo) -> None:

@@ -1,10 +1,15 @@
 """Línea base: repartir la población sin el censo por manzano, y cuánto se equivoca cada regla.
 
-Sin las fichas por hexágono, lo habitual es tomar el total del municipio (que el INE publica) y
-repartirlo con una regla. Cada regla de este módulo usa solo datos que se tienen sin el censo
-por manzano: la grilla, los polígonos de los manzanos (públicos en el mismo geoportal) y la
-distancia al centro. Todas reparten **el mismo total** que el censo en los mismos hexágonos, así
-que el error es solo de ubicación.
+Sin las fichas por hexágono, lo habitual es tomar el total de cada municipio (que el INE publica) y
+repartirlo entre sus hexágonos con una regla. Cada regla de este módulo usa solo datos que se tienen
+sin el censo por manzano: la grilla, los polígonos de los manzanos (públicos en el mismo geoportal) y
+la distancia al centro.
+
+El total de cada municipio se escala por un mismo factor (gente en los hexágonos que se comparan /
+total oficial de los municipios, 0,9985), así que todas las reglas reparten **el mismo total** que el
+censo y el error es solo de ubicación. Un hexágono de borde recibe de cada uno de sus municipios la
+parte que le toca por sus manzanos. Como referencia se calcula también el reparto de **un solo total**
+para todos los municipios juntos, que es más flojo: no usa lo que el INE publica de cada uno.
 
 Medidas:
 
@@ -25,7 +30,7 @@ import h3
 import numpy as np
 from numpy.typing import NDArray
 
-from censo.datos import Censo
+from censo.datos import Censo, Totales
 from censo.indicadores import spearman
 
 # Escala de la densidad que cae con la distancia al centro: la de la ciudad simulada del
@@ -39,39 +44,48 @@ class Regla:
     clave: str
     nombre: str
     descripcion: str
-    peso: Callable[[Censo], NDArray[np.float64]]
+    peso: Callable[[Censo], NDArray[np.float64]]  # hexágono × municipio (`Censo.codigos_municipio`)
+
+
+def _parte(c: Censo) -> NDArray[np.float64]:
+    """Qué parte de los manzanos del hexágono es de cada municipio (1 si no es de borde)."""
+    return np.asarray(c.manzanos_municipio / c.manzanos[:, None], dtype=np.float64)
+
+
+def _caida(c: Censo) -> NDArray[np.float64]:
+    return np.asarray(np.exp(-c.dist_centro_km / ESCALA_CENTRO_KM)[:, None], dtype=np.float64)
 
 
 REGLAS: tuple[Regla, ...] = (
     Regla(
         "uniforme",
         "Igual en cada hexágono habitado",
-        "el total repartido en partes iguales entre los hexágonos que tienen al menos un manzano",
-        lambda c: np.ones(len(c)),
+        "el total del municipio en partes iguales entre sus hexágonos con al menos un manzano",
+        _parte,
     ),
     Regla(
         "centro",
         "Densidad que cae con la distancia al centro",
         f"peso exp(−distancia / {ESCALA_CENTRO_KM:g} km), la regla de la ciudad simulada del geomodelo-retail",
-        lambda c: np.exp(-c.dist_centro_km / ESCALA_CENTRO_KM),
+        lambda c: _parte(c) * _caida(c),
     ),
     Regla(
         "manzanos",
         "Por cantidad de manzanos",
-        "peso = número de manzanos del hexágono",
-        lambda c: c.manzanos.astype(np.float64),
+        "peso = número de manzanos del municipio en el hexágono",
+        lambda c: c.manzanos_municipio.astype(np.float64),
     ),
     Regla(
         "area_manzanos",
         "Por área de los manzanos",
-        "peso = m² de manzanos del hexágono (área amanzanada)",
-        lambda c: c.area_manzanos_km2,
+        "peso = m² de manzanos del municipio en el hexágono (área amanzanada)",
+        lambda c: c.area_municipio_km2,
     ),
     Regla(
         "area_centro",
         "Área de los manzanos × distancia al centro",
         f"peso = m² de manzanos × exp(−distancia / {ESCALA_CENTRO_KM:g} km)",
-        lambda c: c.area_manzanos_km2 * np.exp(-c.dist_centro_km / ESCALA_CENTRO_KM),
+        lambda c: c.area_municipio_km2 * _caida(c),
     ),
 )
 
@@ -85,12 +99,30 @@ class Error:
     acierto_top: int  # de N_MAS_POBLADOS
     spearman: float
     error_mediano: float  # mediana de |estimada − censo| / censo por hexágono
+    mal_ubicada_un_total: float  # la misma medida repartiendo un solo total para todos los municipios
 
 
 def repartir(total: float, peso: NDArray[np.float64]) -> NDArray[np.float64]:
     if peso.sum() <= 0:
         raise ValueError("los pesos de la regla suman cero")
     return np.asarray(total * peso / peso.sum(), dtype=np.float64)
+
+
+def estimar(
+    c: Censo, t: Totales, r: Regla, mascara: NDArray[np.bool_], por_municipio: bool = True
+) -> NDArray[np.float64]:
+    """Personas que la regla pone en cada hexágono de `mascara`; suman lo mismo que el censo ahí.
+
+    Con `por_municipio`, cada municipio reparte su total oficial entre sus hexágonos. Sin él, se reparte
+    un solo total entre todos (la referencia más floja).
+    """
+    total = float(c.poblacion[mascara].sum())
+    peso = r.peso(c)[mascara]
+    if not por_municipio:
+        return repartir(total, peso.sum(axis=1))
+    oficial = np.array([t.personas[m] for m in c.codigos_municipio], dtype=np.float64)
+    de_cada_uno = total * oficial / oficial.sum()
+    return np.asarray(sum(repartir(p, peso[:, j]) for j, p in enumerate(de_cada_uno)), dtype=np.float64)
 
 
 def mal_ubicada(est: NDArray[np.float64], real: NDArray[np.float64]) -> float:
@@ -112,15 +144,15 @@ def agregar(celdas: tuple[str, ...], valores: NDArray[np.float64], resolucion: i
     return out
 
 
-def evaluar(c: Censo, mascara: NDArray[np.bool_], resolucion: int) -> list[Error]:
+def evaluar(c: Censo, t: Totales, mascara: NDArray[np.bool_], resolucion: int) -> list[Error]:
     """Errores de cada regla en los hexágonos de `mascara`, agregados a `resolucion` (≤ la de la tabla)."""
     celdas = tuple(np.array(c.celdas)[mascara].tolist())
     real8 = c.poblacion[mascara]
     real = agregar(celdas, real8, resolucion)
     out = []
     for r in REGLAS:
-        est8 = repartir(real8.sum(), r.peso(c)[mascara])
-        est = agregar(celdas, est8, resolucion)
+        est = agregar(celdas, estimar(c, t, r, mascara), resolucion)
+        un_total = agregar(celdas, estimar(c, t, r, mascara, por_municipio=False), resolucion)
         pos = real > 0
         out.append(
             Error(
@@ -131,6 +163,7 @@ def evaluar(c: Censo, mascara: NDArray[np.bool_], resolucion: int) -> list[Error
                 acierto_top=acierto_top(est, real),
                 spearman=spearman(est, real),
                 error_mediano=float(np.median(np.abs(est[pos] - real[pos]) / real[pos])),
+                mal_ubicada_un_total=mal_ubicada(un_total, real),
             )
         )
     return out
